@@ -228,6 +228,7 @@ class JobManager:
             status, error = "failed", str(e)
         except AppError as e:
             status, error = "failed", e.message
+            result = {"code": e.code, "details": e.details}
             log.warning("job %s failed: %s", jid, e.message)
         except Exception as e:  # noqa: BLE001
             status, error = "failed", f"{type(e).__name__}: {e}"
@@ -236,10 +237,10 @@ class JobManager:
         with session_scope() as db:
             j = db.get(Job, jid)
             if j:
-                j.status, j.result, j.error, j.finished_at = status, result if status == "succeeded" else j.result, error, now()
+                j.status, j.result, j.error, j.finished_at = status, result, error, now()
                 if status == "succeeded":
                     j.progress = 1.0
-        bus.publish({"type": "job.status", "job_id": jid, "status": status, "error": error, "result": result if status == "succeeded" else None})
+        bus.publish({"type": "job.status", "job_id": jid, "status": status, "error": error, "result": result if status == "succeeded" else None, "code": (result or {}).get("code") if status == "failed" else None})
 
     def _requeue_later(self, jid: int, attempts: int) -> None:
         delay = min(30, 2 ** attempts)

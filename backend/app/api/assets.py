@@ -181,6 +181,11 @@ def usage(db: Session = Depends(get_db)):
     return storage.storage_usage(db)
 
 
+@router.post("/storage/empty-trash")
+def empty_trash():
+    return {"freed_bytes": storage.empty_trash()}
+
+
 # ---- collections
 class CollIn(BaseModel):
     name: str

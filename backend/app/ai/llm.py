@@ -21,7 +21,7 @@ from ..services import estimator, hardware, prefs, resources
 
 log = logging.getLogger("creatorhub.llm")
 LLM_TASKS = ("instruction", "text_generation")
-INSTALL_HINT = "Open Model Center, pick a small instruction-tuned GGUF model (for example a 1.5B–3B model at Q4_K_M), and download it. You also need the llama.cpp `llama-server` binary (setup.bat can fetch it) or Ollama."
+INSTALL_HINT = "Open Model Center, pick a small instruction-tuned GGUF model (for example a 1.5B–3B model at Q4_K_M), and download it. You also need the llama.cpp `llama-server` binary (download it from the llama.cpp releases page and put it on PATH or in the app's bin folder) or a running Ollama."
 
 
 def assert_loopback(url: str) -> str:

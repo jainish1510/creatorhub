@@ -166,7 +166,7 @@ def analyze_clips(asset_id: int, segments: list[dict], opts: dict, progress: Pro
                     resources.manager.done("llm")
                 return {int(r["id"]): {"score": max(0, min(10, float(r["score"]))), "title": r.get("title", ""), "reason": r.get("reason", "")} for r in data.get("ratings", []) if "id" in r and "score" in r}
         except ModelMissing as e:
-            llm_note = e.message + " Scores use heuristics only."
+            llm_note = e.message.rstrip(". ") + ". Scores use heuristics only."
         except AppError as e:
             llm_note = e.message
     progress(0.5, "Scoring candidate moments")

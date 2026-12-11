@@ -166,3 +166,10 @@ def test_backup_and_restore(client, sample_image):
     con = sqlite3.connect(client.settings.db_path)
     names = [r[0] for r in con.execute("select name from projects")]
     assert "Backed up" in names and "Created after backup" not in names
+
+
+def test_storage_usage_and_empty_trash(client):
+    u = client.get("/api/storage").json()
+    assert u["disk_free"] > 0 and "trash" in u
+    r = client.post("/api/storage/empty-trash")
+    assert r.status_code == 200 and r.json()["freed_bytes"] >= 0

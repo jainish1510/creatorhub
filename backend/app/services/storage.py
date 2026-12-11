@@ -286,4 +286,14 @@ def storage_usage(db: Session) -> dict:
         return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.exists() else 0
 
     return {"assets_by_kind": by_kind, "assets_total": sum(by_kind.values()), "models": dir_size(s.models_dir), "projects": dir_size(s.projects_dir),
-            "library": dir_size(s.library_dir), "trash": dir_size(s.trash_dir), "tmp": dir_size(s.tmp_dir)}
+            "library": dir_size(s.library_dir), "trash": dir_size(s.trash_dir), "tmp": dir_size(s.tmp_dir),
+            "disk_free": shutil.disk_usage(s.data_root).free}
+
+
+def empty_trash() -> int:
+    t = get_settings().trash_dir
+    freed = 0
+    for f in list(t.iterdir()) if t.exists() else []:
+        freed += sum(x.stat().st_size for x in f.rglob("*") if x.is_file()) if f.is_dir() else f.stat().st_size
+        shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
+    return freed

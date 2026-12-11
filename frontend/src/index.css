@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 251 251 253; --surface: 255 255 255; --subtle: 245 245 247; --sidebar: 246 246 248;
+  --ink: 29 29 31; --muted: 110 110 115; --faint: 160 160 166; --line: 0 0 0;
+  --accent: 0 113 227; --accent-ink: 255 255 255; --good: 29 155 94; --warn: 178 94 0; --bad: 215 0 21;
+}
+[data-theme="dark"] {
+  --bg: 10 10 12; --surface: 28 28 30; --subtle: 38 38 41; --sidebar: 20 20 22;
+  --ink: 245 245 247; --muted: 152 152 158; --faint: 99 99 104; --line: 255 255 255;
+  --accent: 41 151 255; --accent-ink: 255 255 255; --good: 48 209 120; --warn: 255 179 64; --bad: 255 99 90;
+}
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-ink font-sans antialiased; font-size: 14px; letter-spacing: -0.006em; -webkit-font-smoothing: antialiased; }
+* { border-color: rgb(var(--line) / .09); }
+::selection { background: rgb(var(--accent) / .22); }
+:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--accent) / .35); border-radius: 8px; }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: rgb(var(--line) / .18); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; } ::-webkit-scrollbar-thumb:hover { background: rgb(var(--line) / .3); background-clip: content-box; border: 3px solid transparent; }
+.hairline { box-shadow: 0 0 0 1px rgb(var(--line) / .08); }
+.field { @apply w-full rounded-md bg-surface px-3 py-2 text-[14px] text-ink placeholder:text-faint transition-shadow; box-shadow: 0 0 0 1px rgb(var(--line) / .14) inset; }
+.field:hover { box-shadow: 0 0 0 1px rgb(var(--line) / .25) inset; }
+.field:focus { box-shadow: 0 0 0 1px rgb(var(--accent)) inset, 0 0 0 3px rgb(var(--accent) / .25); outline: none; }
+.field:disabled { @apply opacity-50; }
+.prose-out { white-space: pre-wrap; line-height: 1.6; }
+.checker { background-image: linear-gradient(45deg, rgb(var(--line)/.06) 25%, transparent 25%), linear-gradient(-45deg, rgb(var(--line)/.06) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgb(var(--line)/.06) 75%), linear-gradient(-45deg, transparent 75%, rgb(var(--line)/.06) 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+.fade-in { animation: fade .16s ease-out; } @keyframes fade { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.react-flow__node { font-family: inherit; }
+.react-flow__attribution { display: none; }
