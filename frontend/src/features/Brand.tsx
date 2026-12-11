@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AssetField } from "@/components/common";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Spinner, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
+import { ShieldCheck } from "lucide-react";
 import { useApp } from "@/stores/app";
 
 const blank = { name: "My brand", channel_name: "", description: "", tone: "", audience: "", colors: ["#0071e3", "#1d1d1f", "#f5f5f7"], fonts: [] as string[], hashtags: [] as string[], logo_asset_id: null as number | null, profile_asset_id: null as number | null, intro_asset_id: null as number | null, outro_asset_id: null as number | null, thumbnail_style: {}, export_prefs: {} };
@@ -29,5 +30,15 @@ export default function Brand() {
           <div className="grid gap-4 md:grid-cols-2"><Field label="Fonts" hint="Comma-separated names, used as suggestions in the thumbnail editor."><Input value={f.fonts.join(", ")} onChange={(e) => set("fonts", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} /></Field>
             <Field label="Preferred hashtags" hint="Comma-separated."><Input value={f.hashtags.join(", ")} onChange={(e) => set("hashtags", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} /></Field></div>
           <div className="grid gap-4 md:grid-cols-2">{asset("logo_asset_id", "Logo", ["image"])}{asset("profile_asset_id", "Profile picture", ["image"])}{asset("intro_asset_id", "Intro clip", ["video"])}{asset("outro_asset_id", "Outro clip", ["video"])}</div>
-          <div className="flex gap-2 border-t pt-4"><Button variant="primary" icon={<Check className="size-3.5" />} onClick={save}>Save</Button>{!f.active && <Button onClick={async () => { await api.post(`/brand/${id}/activate`); qc.invalidateQueries({ queryKey: ["brand"] }); }}>Make active</Button>}<div className="flex-1" /><Button variant="danger" icon={<Trash2 className="size-3.5" />} onClick={async () => { if (confirm("Delete this brand kit?")) { await api.del(`/brand/${id}`); setId(null); qc.invalidateQueries({ queryKey: ["brand"] }); } }}>Delete</Button></div></Card>}</div>}</div>;
+          <div className="flex gap-2 border-t pt-4"><Button variant="primary" icon={<Check className="size-3.5" />} onClick={save}>Save</Button>{!f.active && <Button onClick={async () => { await api.post(`/brand/${id}/activate`); qc.invalidateQueries({ queryKey: ["brand"] }); }}>Make active</Button>}<div className="flex-1" /><Button variant="danger" icon={<Trash2 className="size-3.5" />} onClick={async () => { if (confirm("Delete this brand kit?")) { await api.del(`/brand/${id}`); setId(null); qc.invalidateQueries({ queryKey: ["brand"] }); } }}>Delete</Button></div></Card>}
+        {f && <BrandCheck kitId={id!} />}</div>}</div>;
+}
+
+function BrandCheck({ kitId }: { kitId: number }) {
+  const [a, setA] = useState<any>(null); const [r, setR] = useState<any>(null); const [busy, setBusy] = useState(false); const toast = useApp((s) => s.toast);
+  const run = async () => { setBusy(true); setR(null); try { setR(await api.post(`/brand/${kitId}/check`, { asset_id: a.id })); } catch (e: any) { toast(e.message, "bad"); } setBusy(false); };
+  return <Card className="mt-6 space-y-4 p-6"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-accent" /><h3 className="font-semibold">Check an export against this kit</h3></div>
+    <p className="text-[13px] text-muted">Pick a thumbnail, image or video. We check brand colors, whether your logo appears, aspect ratio and (for video) loudness. Checks are automatic and approximate.</p>
+    <div className="flex items-end gap-3"><div className="w-72"><AssetField kinds={["image", "video"]} value={a} onChange={(x) => { setA(x); setR(null); }} /></div><Button variant="primary" disabled={!a} loading={busy} onClick={run}>Check</Button></div>
+    {r && <div className="space-y-2"><div className="text-[13px] font-medium">{r.passed} of {r.total} checks passed</div>{r.checks.map((c: any) => <div key={c.id} className="flex gap-3 rounded-lg bg-subtle p-3 text-[13px]"><span className={`mt-0.5 size-2 shrink-0 rounded-full ${c.ok === null ? "bg-faint" : c.ok ? "bg-good" : "bg-warn"}`} /><div className="min-w-0 flex-1"><div className="font-medium">{c.label}{c.ok === null ? " — not checked" : ""}</div><p className="text-muted">{c.detail}</p>{c.fix && <p className="mt-0.5 text-warn">Fix: {c.fix}</p>}{c.palette && <div className="mt-1.5 flex gap-1">{c.palette.map((h: string) => <span key={h} className="size-5 rounded hairline" style={{ background: h }} title={h} />)}</div>}</div></div>)}</div>}</Card>;
 }

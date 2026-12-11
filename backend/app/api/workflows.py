@@ -98,6 +98,38 @@ def run(wid: int, body: RunIn, db: Session = Depends(get_db)):
     return to_dict(ex)
 
 
+RECIPES = [
+    {"id": "shorts", "workflow": "Long video → short clips", "label": "Long video → short clips", "blurb": "Transcribes, finds highlights and renders captioned vertical clips. You approve before anything is saved.", "needs": "asset", "node": "n1", "field": "asset_id", "input_label": "Video", "uses_ai": ["speech_recognition"]},
+    {"id": "faceless", "workflow": "Topic → faceless video", "label": "Topic → faceless video", "blurb": "Script, voiceover, image and a finished video from one topic.", "needs": "text", "node": "n1", "field": "text", "input_label": "Topic", "uses_ai": ["instruction", "text_to_speech", "image_generation"]},
+    {"id": "titles", "workflow": "Script → title & description pack", "label": "Script → title & description", "blurb": "Title options and a description from your script.", "needs": "text", "node": "n1", "field": "text", "input_label": "Script or notes", "uses_ai": ["instruction"]},
+    {"id": "social", "workflow": "Article → social post pack", "label": "Article → social posts", "blurb": "A LinkedIn post, an X thread and a newsletter intro from one article.", "needs": "text", "node": "n1", "field": "text", "input_label": "Article or transcript", "uses_ai": ["instruction"]},
+]
+
+
+@router.get("/recipes")
+def recipes(db: Session = Depends(get_db)):
+    from ..db.models import ModelRecord
+
+    have = {m.task for m in db.query(ModelRecord).filter(ModelRecord.status == "ready").all()}
+    return [{**r, "missing": [t for t in r["uses_ai"] if t not in have]} for r in RECIPES]
+
+
+class RecipeRun(BaseModel):
+    value: str | int
+    project_id: int | None = None
+
+
+@router.post("/recipes/{rid}/run")
+def run_recipe(rid: str, body: RecipeRun, db: Session = Depends(get_db)):
+    r = next((x for x in RECIPES if x["id"] == rid), None)
+    if not r:
+        raise NotFound("Recipe")
+    w = db.query(Workflow).filter(Workflow.name == r["workflow"], Workflow.builtin == True).first()  # noqa: E712
+    if not w:
+        raise NotFound("Workflow template")
+    return run(w.id, RunIn(project_id=body.project_id, overrides={r["node"]: {r["field"]: body.value}}), db)
+
+
 @router.get("/executions/all")
 def executions(db: Session = Depends(get_db)):
     return [to_dict(e, ("graph",)) for e in db.query(WorkflowExecution).order_by(WorkflowExecution.id.desc()).limit(50).all()]

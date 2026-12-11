@@ -8,7 +8,7 @@ export const Button = React.forwardRef<HTMLButtonElement, BtnProps>(({ variant =
   <button ref={ref} disabled={disabled || loading} {...p}
     className={cn("inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition active:scale-[.98] disabled:opacity-45 disabled:pointer-events-none select-none",
       size === "sm" ? "h-7 px-2.5 text-[13px]" : size === "lg" ? "h-10 px-5 text-[15px]" : "h-8 px-3.5 text-[13.5px]",
-      variant === "primary" && "bg-accent text-accent-ink hover:brightness-110 shadow-sm",
+      variant === "primary" && "bg-accent-fill text-accent-ink hover:brightness-110 shadow-sm",
       variant === "secondary" && "bg-surface text-ink hairline hover:bg-subtle",
       variant === "ghost" && "text-muted hover:bg-ink/5 hover:text-ink",
       variant === "danger" && "bg-bad/10 text-bad hover:bg-bad/15", className)}>

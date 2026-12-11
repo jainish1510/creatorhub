@@ -5,12 +5,12 @@
 :root {
   --bg: 251 251 253; --surface: 255 255 255; --subtle: 245 245 247; --sidebar: 246 246 248;
   --ink: 29 29 31; --muted: 110 110 115; --faint: 160 160 166; --line: 0 0 0;
-  --accent: 0 113 227; --accent-ink: 255 255 255; --good: 29 155 94; --warn: 178 94 0; --bad: 215 0 21;
+  --accent: 0 113 227; --accent-fill: 0 113 227; --accent-ink: 255 255 255; --good: 29 155 94; --warn: 178 94 0; --bad: 215 0 21;
 }
 [data-theme="dark"] {
   --bg: 10 10 12; --surface: 28 28 30; --subtle: 38 38 41; --sidebar: 20 20 22;
-  --ink: 245 245 247; --muted: 152 152 158; --faint: 99 99 104; --line: 255 255 255;
-  --accent: 41 151 255; --accent-ink: 255 255 255; --good: 48 209 120; --warn: 255 179 64; --bad: 255 99 90;
+  --ink: 245 245 247; --muted: 168 168 174; --faint: 142 142 148; --line: 255 255 255;
+  --accent: 41 151 255; --accent-fill: 0 102 204; --accent-ink: 255 255 255; --good: 48 209 120; --warn: 255 179 64; --bad: 255 99 90;
 }
 html, body, #root { height: 100%; }
 body { @apply bg-bg text-ink font-sans antialiased; font-size: 14px; letter-spacing: -0.006em; -webkit-font-smoothing: antialiased; }
@@ -28,3 +28,7 @@ body { @apply bg-bg text-ink font-sans antialiased; font-size: 14px; letter-spac
 .fade-in { animation: fade .16s ease-out; } @keyframes fade { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 .react-flow__node { font-family: inherit; }
 .react-flow__attribution { display: none; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+a.text-accent, p a, li a { text-decoration: underline; text-underline-offset: 2px; }

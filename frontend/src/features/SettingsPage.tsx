@@ -8,11 +8,11 @@ import { ago, bytes } from "@/lib/format";
 import { useStartJob } from "@/lib/hooks";
 import { useApp } from "@/stores/app";
 
-type Tab = "general" | "engines" | "storage" | "backup" | "logs" | "about";
+type Tab = "general" | "engines" | "performance" | "storage" | "backup" | "logs" | "about";
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("general");
-  return <div><PageHeader title="Settings" subtitle="Everything is stored on this computer." tabs={<Tabs value={tab} onChange={setTab} tabs={[{ id: "general", label: "General" }, { id: "engines", label: "Engines & performance" }, { id: "storage", label: "Storage" }, { id: "backup", label: "Backup" }, { id: "logs", label: "Logs & diagnostics" }, { id: "about", label: "About" }]} />} />
-    {tab === "general" && <General />}{tab === "engines" && <Engines />}{tab === "storage" && <Storage />}{tab === "backup" && <Backup />}{tab === "logs" && <Logs />}{tab === "about" && <About />}</div>;
+  return <div><PageHeader title="Settings" subtitle="Everything is stored on this computer." tabs={<Tabs value={tab} onChange={setTab} tabs={[{ id: "general", label: "General" }, { id: "engines", label: "Engines & performance" }, { id: "performance", label: "Why is it slow?" }, { id: "storage", label: "Storage" }, { id: "backup", label: "Backup" }, { id: "logs", label: "Logs & diagnostics" }, { id: "about", label: "About" }]} />} />
+    {tab === "general" && <General />}{tab === "engines" && <Engines />}{tab === "performance" && <Performance />}{tab === "storage" && <Storage />}{tab === "backup" && <Backup />}{tab === "logs" && <Logs />}{tab === "about" && <About />}</div>;
 }
 function useSettings() {
   const qc = useQueryClient(); const toast = useApp((s) => s.toast);
@@ -72,4 +72,12 @@ function About() {
   const s = useQuery({ queryKey: ["settings"], queryFn: () => api.get<any>("/settings") });
   return <Card className="max-w-xl space-y-3 p-6"><h3 className="text-[17px] font-semibold">Creator Hub {s.data?.version}</h3><p className="text-[13.5px] text-muted">A free, local-first AI content studio. No accounts, no cloud AI, no telemetry. Models you install carry their own licenses — check each model card before commercial use.</p>
     <p className="text-[13px] text-muted">Creator Hub never posts to social platforms for you, and its clip and title scores are simple rules, not predictions of views.</p><p className="text-[12px] text-faint">Session token is held in memory by this tab only: {token() ? "active" : "missing"}.</p></Card>;
+}
+
+function Performance() {
+  const q = useQuery({ queryKey: ["performance"], queryFn: () => api.get<any>("/system/performance"), refetchInterval: 5000 }); const d = q.data;
+  if (!d) return null;
+  return <div className="grid gap-6 lg:grid-cols-2"><Card className="space-y-3 p-5"><h3 className="font-semibold">Right now</h3><KV k="Graphics card" v={d.gpu ?? "None detected (CPU mode)"} /><KV k="Free memory" v={`${Math.round(d.ram_available_mb / 1024 * 10) / 10} of ${Math.round(d.ram_total_mb / 1024 * 10) / 10} GB`} /><KV k="Model in memory" v={d.loaded_model ?? "None"} /><KV k="Jobs waiting" v={d.queued_jobs} /><KV k="Typical wait before a job starts" v={`${d.median_wait_s} s`} /><KV k="Hardware video encoding" v={d.nvenc ? "Available" : "Not available"} />
+    <h3 className="pt-2 font-semibold">What to try</h3>{d.tips.length ? <ul className="list-disc space-y-1.5 pl-5 text-[13px]">{d.tips.map((t: string, i: number) => <li key={i}>{t}</li>)}</ul> : <p className="text-[13px] text-muted">Nothing stands out. If something feels slow, check the job list below — heavy jobs like rendering and transcription simply take time.</p>}</Card>
+    <Card className="p-5"><h3 className="mb-2 font-semibold">How long jobs take on this PC</h3>{!d.job_stats.length ? <p className="text-[13px] text-muted">Finished jobs will appear here with their typical duration.</p> : <table className="w-full text-[13px]"><thead><tr className="text-left text-muted"><th className="py-1 font-medium">Job</th><th className="font-medium">Runs</th><th className="font-medium">Typical</th><th className="font-medium">Longest</th></tr></thead><tbody>{d.job_stats.map((r: any) => <tr key={r.type} className="border-t"><td className="py-1.5">{r.type}</td><td>{r.runs}</td><td>{r.median_s}s</td><td>{r.max_s}s</td></tr>)}</tbody></table>}</Card></div>;
 }

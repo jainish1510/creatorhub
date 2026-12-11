@@ -1,44 +1,76 @@
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Film, Plus, Scissors, Trash2 } from "lucide-react";
+import { Clapperboard, Film, Plus, Redo2, Scissors, Trash2, Undo2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AssetField, JobStatus, ModelBanner, Player, ResultAssets } from "@/components/common";
 import { Badge, Button, Card, Disclosure, EmptyState, Field, Input, PageHeader, Select, Switch, Tabs } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, proxyUrl } from "@/lib/api";
+import { useHistory } from "@/lib/history";
+import { isTyping } from "@/components/Shortcuts";
+import TextEdit from "./TextEdit";
 import { cn, dur, timecode } from "@/lib/format";
-import { useProjects, useStartJob } from "@/lib/hooks";
+import { useJob, useProjects, useStartJob } from "@/lib/hooks";
 import type { Asset } from "@/lib/types";
 import { useApp } from "@/stores/app";
 
-type Tab = "editor" | "clips" | "tools";
+type Tab = "editor" | "text" | "clips" | "tools";
 export default function Video() {
   const [sp, setSp] = useSearchParams(); const tab = (sp.get("tab") as Tab) || "editor";
-  return <div><PageHeader title="Video Studio" subtitle="Edit, caption and export. Your imported originals are never changed — every result is a new file." tabs={<Tabs value={tab} onChange={(t) => setSp({ tab: t })} tabs={[{ id: "editor", label: "Editor" }, { id: "clips", label: "Clip finder" }, { id: "tools", label: "Utilities" }]} />} />
-    {tab === "editor" && <Editor />}{tab === "clips" && <ClipFinder />}{tab === "tools" && <VideoTools />}</div>;
+  return <div><PageHeader title="Video Studio" subtitle="Edit, caption and export. Your imported originals are never changed — every result is a new file." tabs={<Tabs value={tab} onChange={(t) => setSp({ tab: t })} tabs={[{ id: "editor", label: "Editor" }, { id: "text", label: "Edit by text" }, { id: "clips", label: "Clip finder" }, { id: "tools", label: "Utilities" }]} />} />
+    {tab === "editor" && <Editor />}{tab === "text" && <TextEdit />}{tab === "clips" && <ClipFinder />}{tab === "tools" && <VideoTools />}</div>;
 }
 
 type EClip = { key: number; start: number; end: number; speed: number; volume: number; fade_in: number; fade_out: number };
 let KEY = 1;
 function Editor() {
-  const [asset, setAsset] = useState<Asset | null>(null); const [clips, setClips] = useState<EClip[]>([]); const [sel, setSel] = useState<number | null>(null); const vref = useRef<HTMLVideoElement>(null); const [t, setT] = useState(0);
+  const [asset, setAsset] = useState<Asset | null>(null); const hist = useHistory<EClip[]>([]); const clips = hist.state; const setClips = hist.set; const [sel, setSel] = useState<number | null>(null); const vref = useRef<HTMLVideoElement>(null); const [t, setT] = useState(0);
   const presets = useQuery({ queryKey: ["presets"], queryFn: () => api.get<any[]>("/video/presets") }); const projects = useProjects(); const job = useStartJob("/video/render"); const toast = useApp((s) => s.toast);
   const [o, setO] = useState<any>({ aspect: "keep", fit: "crop", focus_x: 0.5, resolution: "source", crf: 21, normalize_audio: false, mute: false, rotate: 0 }); const [music, setMusic] = useState<Asset | null>(null); const [mvol, setMvol] = useState(0.2); const [duck, setDuck] = useState(true);
   const [subs, setSubs] = useState<Asset | null>(null); const [subStyle, setSubStyle] = useState("classic"); const [name, setName] = useState("export"); const [project, setProject] = useState(""); const [preset, setPreset] = useState("");
   const set = (k: string, v: any) => setO((x: any) => ({ ...x, [k]: v }));
-  useEffect(() => { if (asset?.duration) { const c = { key: KEY++, start: 0, end: asset.duration, speed: 1, volume: 1, fade_in: 0, fade_out: 0 }; setClips([c]); setSel(c.key); setName(asset.name.replace(/\.[^.]+$/, "") + "_edit"); } else setClips([]); }, [asset?.id]);
+  useEffect(() => { if (asset?.duration) { const c = { key: KEY++, start: 0, end: asset.duration, speed: 1, volume: 1, fade_in: 0, fade_out: 0 }; hist.reset([c]); setSel(c.key); setName(asset.name.replace(/\.[^.]+$/, "") + "_edit"); } else hist.reset([]); }, [asset?.id]);
   useEffect(() => { const v = vref.current; if (!v) return; const h = () => setT(v.currentTime); v.addEventListener("timeupdate", h); return () => v.removeEventListener("timeupdate", h); }, [asset?.id]);
+  useEffect(() => { if (clips.length && !clips.some((c) => c.key === sel)) setSel(clips[0].key); }, [clips, sel]);
   const total = clips.reduce((s, c) => s + (c.end - c.start) / c.speed, 0); const cur = clips.find((c) => c.key === sel);
   const upd = (k: number, p: Partial<EClip>) => setClips((cs) => cs.map((c) => (c.key === k ? { ...c, ...p } : c)));
   const split = () => { const v = vref.current; if (!v || !cur) return; const at = v.currentTime; if (at <= cur.start + 0.1 || at >= cur.end - 0.1) return toast("Move the playhead inside the selected piece first", "info"); const n = { ...cur, key: KEY++, start: at }; setClips((cs) => cs.flatMap((c) => (c.key === cur.key ? [{ ...c, end: at }, n] : [c]))); setSel(n.key); };
   const applyPreset = (id: string) => { setPreset(id); const p = presets.data?.find((x) => x.id === id); if (p) setO((x: any) => ({ ...x, aspect: p.aspect, resolution: p.resolution, crf: p.crf, fit: p.fit ?? x.fit })); };
-  const render = () => job.start({ name, preset: preset || null, project_id: project ? +project : null, edl: { clips: clips.map((c) => ({ asset_id: asset!.id, start: c.start, end: c.end, speed: c.speed, volume: c.volume, fade_in: c.fade_in, fade_out: c.fade_out })), ...o, crf: +o.crf, music: music ? { asset_id: music.id, volume: mvol, duck } : null, subtitles: subs ? { asset_id: subs.id, style: subStyle, burn: true } : null } });
+  const edl = (cs: EClip[], extra: any = {}) => ({ clips: cs.map((c) => ({ asset_id: asset!.id, start: c.start, end: c.end, speed: c.speed, volume: c.volume, fade_in: c.fade_in, fade_out: c.fade_out })), ...o, crf: +o.crf, music: music ? { asset_id: music.id, volume: mvol, duck } : null, subtitles: subs ? { asset_id: subs.id, style: subStyle, burn: true } : null, ...extra });
+  const render = () => job.start({ name, preset: preset || null, project_id: project ? +project : null, edl: edl(clips) });
+  // quick low-quality sample of the next 5 seconds so settings can be judged before a full render
+  const pjob = useStartJob("/video/render");
+  const preview = () => { if (!cur) return; const at = Math.min(Math.max(t, cur.start), cur.end - 0.5); pjob.start({ name: "preview", project_id: null, edl: edl([{ ...cur, start: at, end: Math.min(cur.end, at + 5), fade_in: 0, fade_out: 0 }], { resolution: "480p", crf: 32, normalize_audio: false }) }); };
+  const est = useQuery({ queryKey: ["estimate", Math.round(total)], queryFn: () => api.get<any>(`/video/estimate?seconds=${total}`), enabled: total > 0, staleTime: 30000 });
+  // fast preview copy: big files stutter while editing, so editing uses a small copy; exports always use the original
+  const proxy = useQuery({ queryKey: ["proxy", asset?.id], queryFn: () => api.get<any>(`/assets/${asset!.id}/proxy-status`), enabled: !!asset, refetchInterval: (q) => (q.state.data?.ready ? false : 2500) });
+  const [proxyJob, setProxyJob] = useState<number | null>(null); const pj = useJob(proxyJob);
+  const needProxy = !!asset && (asset.height ?? 0) > 720;
+  useEffect(() => { if (asset && needProxy && proxy.data && !proxy.data.ready && !proxyJob) api.post<any>(`/assets/${asset.id}/proxy`).then((r) => r.job_id && setProxyJob(r.job_id)).catch(() => {}); }, [asset?.id, proxy.data?.ready, needProxy]);
+  useEffect(() => { setProxyJob(null); }, [asset?.id]);
+  const useProxy = !!proxy.data?.ready && needProxy;
+  const seek = (to: number) => { const v = vref.current; if (v) { v.currentTime = Math.max(0, Math.min(asset?.duration ?? 0, to)); setT(v.currentTime); } };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || !asset) return; const v = vref.current; const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? hist.redo() : hist.undo(); return; }
+      if (ctrl || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === " " && v) { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+      else if (key === "j") seek((v?.currentTime ?? 0) - 5); else if (key === "l") seek((v?.currentTime ?? 0) + 5);
+      else if (e.key === "ArrowLeft") { e.preventDefault(); seek((v?.currentTime ?? 0) - (e.shiftKey ? 1 : 1 / 30)); } else if (e.key === "ArrowRight") { e.preventDefault(); seek((v?.currentTime ?? 0) + (e.shiftKey ? 1 : 1 / 30)); }
+      else if (key === "s") split(); else if (key === "i" && cur && v) upd(cur.key, { start: Math.min(v.currentTime, cur.end - 0.2) }); else if (key === "o" && cur && v) upd(cur.key, { end: Math.max(v.currentTime, cur.start + 0.2) });
+      else if ((e.key === "Delete" || e.key === "Backspace") && cur && clips.length > 1) { setClips((cs) => cs.filter((c) => c.key !== cur.key)); setSel(null); }
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  });
   if (!asset) return <Card className="max-w-xl p-6"><EmptyState icon={<Film />} title="Choose a video to edit" body="Import one or pick from your library." action={<div className="w-64"><AssetField kinds={["video"]} value={asset} onChange={setAsset} placeholder="Choose a video…" /></div>} /></Card>;
   const dtot = asset.duration ?? 1;
   return <div className="grid gap-6 xl:grid-cols-[1fr_340px]"><div className="space-y-4 min-w-0">
-    <div className="flex items-center gap-2"><div className="w-72"><AssetField kinds={["video"]} value={asset} onChange={setAsset} /></div><Badge>{dur(total)} result</Badge></div>
-    <div className="overflow-hidden rounded-xl bg-black"><Player asset={asset} videoRef={vref} className="mx-auto max-h-[46vh]" /></div>
+    <div className="flex items-center gap-2"><div className="w-72"><AssetField kinds={["video"]} value={asset} onChange={setAsset} /></div><Badge>{dur(total)} result</Badge><div className="flex-1" /><Button size="sm" icon={<Undo2 className="size-3.5" />} disabled={!hist.canUndo} onClick={hist.undo} aria-label="Undo" /><Button size="sm" icon={<Redo2 className="size-3.5" />} disabled={!hist.canRedo} onClick={hist.redo} aria-label="Redo" /></div>
+    {needProxy && <p className="text-[12px] text-muted">{useProxy ? "Playing a small preview copy so editing stays smooth. Exports use your original file." : pj.running ? `Preparing a small preview copy for smooth editing… ${Math.round(pj.progress * 100)}%` : proxy.data ? "Preparing a preview copy…" : null}</p>}
+    <div className="overflow-hidden rounded-xl bg-black"><Player asset={asset} videoRef={vref} src={useProxy ? proxyUrl(asset.id) : undefined} className="mx-auto max-h-[46vh]" /></div>
     <div className="flex flex-wrap items-center gap-2"><Button size="sm" icon={<Scissors className="size-3.5" />} onClick={split}>Split at playhead</Button><Button size="sm" disabled={!cur} onClick={() => vref.current && cur && upd(cur.key, { start: Math.min(vref.current.currentTime, cur.end - 0.2) })}>Set start here</Button><Button size="sm" disabled={!cur} onClick={() => vref.current && cur && upd(cur.key, { end: Math.max(vref.current.currentTime, cur.start + 0.2) })}>Set end here</Button><Button size="sm" variant="ghost" icon={<Trash2 className="size-3.5" />} disabled={!cur || clips.length < 2} onClick={() => { setClips((cs) => cs.filter((c) => c.key !== sel)); setSel(null); }}>Remove piece</Button><span className="ml-auto font-mono text-[12px] text-muted">{timecode(t)}</span></div>
-    <Card className="p-3"><div className="relative flex h-14 gap-0.5 rounded-lg bg-subtle p-1">{clips.map((c, i) => <button key={c.key} onClick={() => { setSel(c.key); if (vref.current) vref.current.currentTime = c.start; }} style={{ width: `${((c.end - c.start) / c.speed / Math.max(total, 0.1)) * 100}%` }} className={cn("min-w-[24px] overflow-hidden rounded-md px-2 text-left text-[11px] font-medium", sel === c.key ? "bg-accent text-white" : "bg-accent/25 text-accent hover:bg-accent/35")}>{i + 1}<div className="opacity-80">{dur(c.end - c.start)}</div></button>)}</div>
+    <Card className="p-3"><div className="relative flex h-14 gap-0.5 rounded-lg bg-subtle p-1">{clips.map((c, i) => <button key={c.key} onClick={() => { setSel(c.key); if (vref.current) vref.current.currentTime = c.start; }} style={{ width: `${((c.end - c.start) / c.speed / Math.max(total, 0.1)) * 100}%` }} className={cn("min-w-[24px] overflow-hidden rounded-md px-2 text-left text-[11px] font-medium", sel === c.key ? "bg-accent-fill text-white" : "bg-accent/25 text-accent hover:bg-accent/35")}>{i + 1}<div>{dur(c.end - c.start)}</div></button>)}</div>
       <input type="range" min={0} max={dtot} step={0.05} value={t} onChange={(e) => { setT(+e.target.value); if (vref.current) vref.current.currentTime = +e.target.value; }} className="mt-3 w-full" aria-label="Playhead" />
       <p className="mt-1 text-[11.5px] text-faint">Pieces play in order. Reorder with the arrows in the piece settings.</p></Card>
     {cur && <Card className="grid gap-4 p-4 sm:grid-cols-3"><div className="text-[13px] font-semibold sm:col-span-3">Piece {clips.findIndex((c) => c.key === cur.key) + 1} · {timecode(cur.start)} → {timecode(cur.end)}</div>
@@ -55,7 +87,9 @@ function Editor() {
       <Disclosure label="Captions"><div className="mt-2 space-y-3"><Field label="Subtitle file (SRT/VTT)" hint="Transcribe in Audio Studio to create one."><AssetField kinds={["subtitle"]} value={subs} onChange={setSubs} /></Field><Field label="Style"><Select value={subStyle} onChange={(e) => setSubStyle(e.target.value)}>{["classic", "minimal", "bold", "highlight"].map((s) => <option key={s}>{s}</option>)}</Select></Field></div></Disclosure>
       <Disclosure label="Music & audio"><div className="mt-2 space-y-3"><Field label="Background music"><AssetField kinds={["audio"]} value={music} onChange={setMusic} /></Field>{music && <><Field label={`Music level ${Math.round(mvol * 100)}%`}><input type="range" min={0.02} max={1} step={0.02} value={mvol} onChange={(e) => setMvol(+e.target.value)} className="w-full" /></Field><Switch checked={duck} onChange={setDuck} label="Lower music while someone speaks" /></>}<Switch checked={o.normalize_audio} onChange={(b) => set("normalize_audio", b)} label="Normalize loudness" /><Switch checked={o.mute} onChange={(b) => set("mute", b)} label="Mute original audio" /></div></Disclosure>
       <Field label="File name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field><Field label="Project"><Select value={project} onChange={(e) => setProject(e.target.value)}><option value="">None</option>{projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
-      <Button variant="primary" className="w-full" disabled={!clips.length || job.running} loading={job.starting} icon={<Film className="size-4" />} onClick={render}>Render</Button></Card>
+      <div className="flex gap-2"><Button className="flex-1" disabled={!cur || pjob.running} loading={pjob.starting} onClick={preview}>Preview 5 s</Button><Button variant="primary" className="flex-1" disabled={!clips.length || job.running} loading={job.starting} icon={<Film className="size-4" />} onClick={render}>Render</Button></div>
+      <p className="text-[12px] text-muted">{est.data?.seconds != null ? `Estimated render time: about ${est.data.seconds < 90 ? Math.round(est.data.seconds) + " s" : Math.round(est.data.seconds / 60) + " min"}. ` : ""}{est.data?.basis}</p></Card>
+      <JobStatus j={pjob} onRetry={preview} />{pjob.done && <div><div className="mb-1 text-[12px] font-medium text-muted">5-second preview (low quality, final will look better)</div><ResultAssets ids={[pjob.result.asset_id]} /></div>}
       <JobStatus j={job} onRetry={render} />{job.done && <ResultAssets ids={[job.result.asset_id]} />}</div></div>;
 }
 
@@ -63,7 +97,7 @@ function ClipFinder() {
   const [video, setVideo] = useState<Asset | null>(null); const [tr, setTr] = useState<Asset | null>(null); const [step, setStep] = useState(1);
   const tjob = useStartJob("/transcribe"); const ajob = useStartJob("/video/clips/analyze"); const rjob = useStartJob("/video/clips/render"); const toast = useApp((s) => s.toast);
   const [p, setP] = useState<any>({ n: 5, min_duration: 20, max_duration: 60, aspect: "9:16", use_llm: true }); const [clips, setClips] = useState<any[]>([]); const [ro, setRo] = useState<any>({ captions: true, caption_style: "highlight", aspect: "9:16", resolution: "1080p", normalize: true }); const [pick, setPick] = useState<Record<number, boolean>>({});
-  useEffect(() => { if (tjob.done && tjob.result.asset_id) { api.get<Asset>(`/assets/${tjob.result.asset_id}`).then(setTr); } }, [tjob.done]);
+  useEffect(() => { if (tjob.done && tjob.result.transcript_asset_id) { api.get<Asset>(`/assets/${tjob.result.transcript_asset_id}`).then(setTr); } }, [tjob.done]);
   useEffect(() => { if (ajob.done) { setClips(ajob.result.clips ?? []); setPick(Object.fromEntries((ajob.result.clips ?? []).map((_: any, i: number) => [i, true]))); setStep(3); } }, [ajob.done]);
   const analyze = () => ajob.start({ asset_id: video!.id, transcript_asset_id: tr!.id, ...p, n: +p.n, min_duration: +p.min_duration, max_duration: +p.max_duration });
   const sel = clips.map((c, i) => ({ ...c, i })).filter((c) => pick[c.i]);

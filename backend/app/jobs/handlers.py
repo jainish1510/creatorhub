@@ -415,3 +415,18 @@ def h_backup(ctx: JobContext):
     from ..services import backup
 
     return backup.create(bool(ctx.payload.get("include_media")), ctx.progress)
+
+
+@register("media.proxy", "cpu")
+def h_proxy(ctx: JobContext):
+    """A small, quick-to-decode copy used only for previews while editing. Exports always use the original."""
+    from ..api.extras import proxy_path
+
+    with session_scope() as db:
+        a, src = _src(db, ctx.payload["asset_id"])
+        dst, dur = proxy_path(a), a.duration
+    tmp = dst.with_suffix(".part.mp4")
+    F.run_ff(["-i", str(src), "-vf", "scale=-2:540", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-g", "24", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(tmp)],
+             duration=dur, on_progress=lambda x: ctx.progress(x, "Making a preview copy"), cancel=ctx.cancelled)
+    tmp.replace(dst)
+    return {"path_ready": True}

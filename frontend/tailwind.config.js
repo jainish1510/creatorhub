@@ -7,7 +7,7 @@ export default {
       colors: {
         bg: "rgb(var(--bg) / <alpha-value>)", surface: "rgb(var(--surface) / <alpha-value>)", subtle: "rgb(var(--subtle) / <alpha-value>)", sidebar: "rgb(var(--sidebar) / <alpha-value>)",
         ink: "rgb(var(--ink) / <alpha-value>)", muted: "rgb(var(--muted) / <alpha-value>)", faint: "rgb(var(--faint) / <alpha-value>)",
-        line: "rgb(var(--line) / <alpha-value>)", accent: "rgb(var(--accent) / <alpha-value>)", "accent-ink": "rgb(var(--accent-ink) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)", accent: "rgb(var(--accent) / <alpha-value>)", "accent-fill": "rgb(var(--accent-fill) / <alpha-value>)", "accent-ink": "rgb(var(--accent-ink) / <alpha-value>)",
         good: "rgb(var(--good) / <alpha-value>)", warn: "rgb(var(--warn) / <alpha-value>)", bad: "rgb(var(--bad) / <alpha-value>)",
       },
       fontFamily: { sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', 'Inter', '"Segoe UI Variable"', '"Segoe UI"', 'Roboto', 'sans-serif'], mono: ['"SF Mono"', 'ui-monospace', 'Menlo', 'Consolas', 'monospace'] },

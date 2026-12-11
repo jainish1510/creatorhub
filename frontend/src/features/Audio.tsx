@@ -32,7 +32,7 @@ function STT({ st }: { st: any }) {
   return <div><ModelBanner task="speech_recognition" label="A speech-recognition model" body="Install a faster-whisper model (tiny or base is fine for 8 GB RAM)." />{st && !st.stt.engine && <Card className="mb-4 bg-warn/10 p-4 text-[13px]">The faster-whisper engine isn’t installed. Run <span className="font-mono">pip install faster-whisper</span> in the Creator Hub environment, then reload.</Card>}
     <Card className="max-w-2xl space-y-4 p-5"><Field label="Video or audio file"><AssetField kinds={["video", "audio"]} value={asset} onChange={setAsset} /></Field><Field label="Language" hint="Leave blank to detect automatically."><Input value={lang} onChange={(e) => setLang(e.target.value)} placeholder="en" /></Field>
       <Button variant="primary" disabled={!asset || job.running} loading={job.starting} icon={<Mic className="size-4" />} onClick={() => job.start({ asset_id: asset!.id, language: lang || null })}>Transcribe</Button><JobStatus j={job} onRetry={() => job.start({ asset_id: asset!.id, language: lang || null })} />
-      {job.done && <><p className="text-[13px] text-good">Done — transcript with timestamps saved to your library.</p><TranscriptPreview id={job.result.asset_id} /></>}</Card></div>;
+      {job.done && <><p className="text-[13px] text-good">Done{job.result.cached ? " (reused your earlier transcript of this file)" : ""} — transcript and subtitles saved to your library.</p><TranscriptPreview id={job.result.subtitle_asset_id} /></>}</Card></div>;
 }
 export function TranscriptPreview({ id }: { id: number }) {
   const t = useQuery({ queryKey: ["text", id], queryFn: () => api.get<any>(`/assets/${id}/text`) });

@@ -367,7 +367,7 @@ def test_workflow_failure_and_retry_from_failed_step(client):
     assert e["status"] == "failed" and e["steps"]["n1"]["status"] == "succeeded" and "text-generation model" in e["steps"]["n2"]["error"]
     assert client.post(f"/api/workflows/executions/{ex['id']}/retry").status_code == 200
     builtin = [w for w in client.get("/api/workflows").json() if w["builtin"]]
-    assert len(builtin) == 2 and client.put(f"/api/workflows/{builtin[0]['id']}", json={"name": "x", "graph": builtin[0]["graph"]}).status_code == 409
+    assert len(builtin) == 4 and client.put(f"/api/workflows/{builtin[0]['id']}", json={"name": "x", "graph": builtin[0]["graph"]}).status_code == 409
 
 
 def test_estimator_and_license():

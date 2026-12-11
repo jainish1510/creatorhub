@@ -36,6 +36,15 @@ Linux/macOS (development): `./scripts/dev.sh setup && ./scripts/dev.sh start`.
 
 Everything lives in `%USERPROFILE%\CreatorHub` (override with the `CH_DATA_ROOT` environment variable, or per-folder in **Settings → Storage**): database, library, projects, models, backups, logs. Use **Settings → Backup** before upgrading.
 
+## Workflow helpers
+
+- **Setup guide** (first run, or Ctrl+K): pick what you make, get a hardware-aware model plan. Nothing downloads until you confirm in Model Center.
+- **Undo/redo** and keyboard shortcuts (`?` lists them) in the Video editor; a 5-second **Preview** and an honest render-time estimate based on your own past renders.
+- **Edit by text**: delete words, filler words and long pauses from the transcript, then render.
+- **Recipes**: one-click presets over the workflow engine.
+- **Research notebook** and **A/B tests** (Growth Lab): you paste your own research and your own real numbers; the app never scrapes trends, and refuses to call a winner below 1000 impressions or p ≥ 0.05.
+- **Brand check**, **proxy previews** for large videos, **Why is it slow?** (Settings), and a **caption quality** tool.
+
 ## Hardware notes
 
 Creator Hub never assumes your GPU is big enough. It loads **one heavy model at a time**, unloads it after use, queues GPU work, and offers **Low-memory mode** and CPU fallback. Estimates in Model Center are labelled as estimates.
@@ -44,8 +53,8 @@ Creator Hub never assumes your GPU is big enough. It loads **one heavy model at 
 
 | Area | Result | Notes |
 | --- | --- | --- |
-| Backend (pytest) | 55 passing | security, jobs, model center, media pipelines, workflows |
-| Frontend | type-checks, builds, 13 unit tests | every page loaded in headless Chromium without console or API errors; a real import → clip-find → render flow was driven end to end |
+| Backend (pytest) | 63 passing | security, jobs, model center, media pipelines, workflows |
+| Frontend | type-checks, builds, 28 unit tests; axe-core accessibility scan (WCAG A/AA) of every page | every page loaded in headless Chromium without console or API errors; a real import → clip-find → render flow was driven end to end |
 | **Not verified** | — | Windows scripts (`*.bat`), NVIDIA/NVML and NVENC paths, and runs of real models: llama.cpp, faster-whisper, Piper, ComfyUI, and the live Hugging Face site. These were developed on Linux without a GPU. Tests cover their protocols with stand-in local servers and cover the honest "not installed" paths. Expect to report issues on first use. |
 
 ## More

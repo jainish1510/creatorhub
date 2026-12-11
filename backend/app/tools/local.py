@@ -206,3 +206,32 @@ def import_analytics(csv_text: str) -> dict:
     if not rd.fieldnames or not rows:
         raise AppError("Could not read any rows. Export a CSV with a header row from your platform.", 400)
     return {"columns": list(rd.fieldnames), "rows": rows}
+
+
+def caption_quality(text: str, max_cps: float = 17, max_chars: int = 42, max_lines: int = 2) -> dict:
+    """Readability checks for subtitles (reading speed, line length, duration, overlaps)."""
+    cues = S.parse(text, "x.srt")
+    if not cues:
+        raise AppError("No subtitle cues found. Paste SRT or VTT content.", 400)
+    issues = []
+    for i, c in enumerate(cues):
+        d = c["end"] - c["start"]
+        body = c["text"].strip()
+        lines = body.split("\n")
+        cps = len(body.replace("\n", " ")) / d if d > 0 else 999
+        if cps > max_cps:
+            issues.append({"cue": i + 1, "start": c["start"], "type": "reading_speed", "message": f"{cps:.0f} characters/second is fast to read (aim for {max_cps:g} or less). Shorten it or show it longer."})
+        if any(len(l) > max_chars for l in lines):
+            issues.append({"cue": i + 1, "start": c["start"], "type": "line_length", "message": f"A line is over {max_chars} characters."})
+        if len(lines) > max_lines:
+            issues.append({"cue": i + 1, "start": c["start"], "type": "lines", "message": f"{len(lines)} lines; {max_lines} is easier to read."})
+        if d < 1.0:
+            issues.append({"cue": i + 1, "start": c["start"], "type": "too_short", "message": f"On screen for only {d:.1f}s."})
+        if d > 7.0:
+            issues.append({"cue": i + 1, "start": c["start"], "type": "too_long", "message": f"On screen for {d:.1f}s; consider splitting."})
+        if i and c["start"] < cues[i - 1]["end"] - 0.01:
+            issues.append({"cue": i + 1, "start": c["start"], "type": "overlap", "message": "Overlaps the previous cue."})
+    total = sum(c["end"] - c["start"] for c in cues) or 1
+    chars = sum(len(c["text"].replace("\n", " ")) for c in cues)
+    return {"cues": len(cues), "average_cps": round(chars / total, 1), "issues": issues, "issue_count": len(issues), "passed": not issues,
+            "note": "Guidelines are common accessibility rules of thumb, not a certification."}

@@ -6,6 +6,7 @@ import { AssetThumb, KindIcon, Skeleton } from "@/components/common";
 import { Badge, Button, Card, EmptyState, Meter, Progress, Section } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, bytes, dateTime } from "@/lib/format";
+import { useApp } from "@/stores/app";
 
 const TASKS: [string, string][] = [["instruction", "Writing model"], ["speech_recognition", "Speech recognition"], ["text_to_speech", "Text-to-speech"], ["image_generation", "Image generation"]];
 
@@ -19,7 +20,7 @@ export default function Dashboard() {
   ];
   const x = d.data;
   return <div>
-    <div className="mb-6 pt-2"><h1 className="text-[30px] font-semibold tracking-tight">Good to see you.</h1><p className="mt-1 text-[14px] text-muted">Everything runs on this computer. Pick up where you left off, or start something new.</p></div>
+    <div className="mb-6 pt-2"><h1 className="text-[30px] font-semibold tracking-tight">Good to see you.</h1><p className="mt-1 text-[14px] text-muted">Everything runs on this computer. Pick up where you left off, or start something new. <button className="text-accent" onClick={() => useApp.getState().setOnboarding(true)}>Setup guide</button> · <button className="text-accent" onClick={() => useApp.getState().setShortcuts(true)}>Keyboard shortcuts</button></p></div>
     <div className="mb-8 flex flex-wrap gap-2">{quick.map((q) => <Link key={q.label} to={q.to}><Button size="lg" className="!rounded-xl" icon={<q.icon className="size-4" />}>{q.label}</Button></Link>)}</div>
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">

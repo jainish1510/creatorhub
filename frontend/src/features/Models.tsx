@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, FlaskConical, Pause, Play, Search, Star, Trash2, X } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { JobStatus } from "@/components/common";
 import { Badge, Button, Card, Disclosure, EmptyState, Field, Input, KV, Modal, PageHeader, Progress, Select, Spinner, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -12,7 +13,9 @@ type Tab = "catalog" | "search" | "installed" | "downloads" | "local";
 const LIC: Record<string, "good" | "warn" | "neutral"> = { permissive: "good", copyleft: "warn", restricted: "warn", unknown: "neutral" };
 
 export default function Models() {
-  const [tab, setTab] = useState<Tab>("catalog"); const [plan, setPlan] = useState<{ repo: string; task: string; preselect?: RegExp } | null>(null);
+  const [sp, setSp] = useSearchParams(); const [tab, setTab] = useState<Tab>("catalog");
+  const [plan, setPlan] = useState<{ repo: string; task: string; preselect?: RegExp } | null>(() => { const r = sp.get("install"), t = sp.get("task"); return r && t ? { repo: r, task: t, preselect: sp.get("pattern") ? new RegExp(sp.get("pattern")!, "i") : undefined } : null; });
+  useEffect(() => { if (sp.get("install")) setSp({}, { replace: true }); }, []);
   const dl = useQuery({ queryKey: ["downloads"], queryFn: () => api.get<any[]>("/models/downloads"), refetchInterval: (q) => (q.state.data?.some((d: any) => ["running", "queued"].includes(d.state)) ? 1000 : 6000) });
   const active = dl.data?.filter((d) => ["running", "queued", "paused"].includes(d.state)).length ?? 0;
   return <div><PageHeader title="Model Center" subtitle="Find, check and install the AI models you want. Nothing downloads until you review the size, license and hardware fit and confirm."

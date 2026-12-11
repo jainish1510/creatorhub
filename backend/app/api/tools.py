@@ -28,6 +28,7 @@ def _f(name, label, typ="text", **kw):
 LOCAL_TOOLS = [
     {"id": "aspect_ratio", "label": "Aspect ratio calculator", "cat": "Calculators", "kind": "local", "fields": [_f("width", "Width", "number", default=1920), _f("height", "Height", "number", default=1080), _f("target_width", "Scale to width (optional)", "number")]},
     {"id": "readability", "label": "Script readability analyzer", "cat": "Analysis", "kind": "local", "fields": [_f("text", "Script or text", "textarea"), _f("wpm", "Speaking pace (words/min)", "number", default=150)]},
+    {"id": "caption_quality", "label": "Caption quality checker", "cat": "Subtitles", "kind": "local", "fields": [_f("text", "SRT / VTT content", "textarea"), _f("max_cps", "Max characters per second", "number", default=17), _f("max_chars", "Max characters per line", "number", default=42)], "note": "Checks reading speed, line length and timing so captions are easier to read."},
     {"id": "repetition", "label": "Repetition detector", "cat": "Analysis", "kind": "local", "fields": [_f("text", "Text", "textarea")]},
     {"id": "originality", "label": "Content originality review", "cat": "Analysis", "kind": "local", "fields": [_f("text", "Text to check", "textarea")], "note": "Compares only with content saved in Creator Hub. Not a web plagiarism checker."},
     {"id": "subtitle_format", "label": "Subtitle formatter", "cat": "Subtitles", "kind": "local", "fields": [_f("text", "SRT / VTT / ASS content", "textarea"), _f("format", "Output", "select", options=["srt", "vtt"], default="srt"), _f("max_chars", "Max characters per line", "number", default=42), _f("max_lines", "Max lines", "number", default=2), _f("min_dur", "Min duration (s)", "number", default=0.8), _f("offset", "Shift all by (s)", "number", default=0)]},
@@ -96,6 +97,8 @@ def run_tool(tid: str, body: RunIn, db: Session = Depends(get_db)):
         return {"result": local.aspect_ratio(n("width", 0), n("height", 0), n("target_width"))}
     if tid == "readability":
         return {"result": local.readability(p.get("text", ""), int(n("wpm", 150)))}
+    if tid == "caption_quality":
+        return {"result": local.caption_quality(p.get("text", ""), n("max_cps", 17), int(n("max_chars", 42)))}
     if tid == "repetition":
         return {"result": local.repetition(p.get("text", ""))}
     if tid == "originality":

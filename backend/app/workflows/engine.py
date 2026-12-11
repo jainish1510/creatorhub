@@ -320,6 +320,33 @@ TEMPLATES = [
                    {"id": "e3", "source": "n1", "target": "n4", "sourceHandle": "text", "targetHandle": "prompt"}, {"id": "e4", "source": "n4", "target": "n5", "sourceHandle": "asset", "targetHandle": "images"},
                    {"id": "e5", "source": "n3", "target": "n5", "sourceHandle": "asset", "targetHandle": "audio"}, {"id": "e6", "source": "n5", "target": "n6", "sourceHandle": "asset", "targetHandle": "value"},
                    {"id": "e7", "source": "n6", "target": "n7", "sourceHandle": "value", "targetHandle": "value"}]}},
+    {"name": "Script → title & description pack", "description": "Turn a script or notes into title options and a description, then approve before saving.",
+     "graph": {"nodes": [
+         {"id": "n1", "type": "input.text", "position": {"x": 0, "y": 80}, "params": {"text": ""}},
+         {"id": "n2", "type": "ai.titles", "position": {"x": 260, "y": 20}, "params": {"n": 8}},
+         {"id": "n3", "type": "ai.llm", "position": {"x": 260, "y": 180}, "params": {"prompt": "Write a YouTube description (2-sentence summary, bullet list of topics, call to action) for:\n{input}"}},
+         {"id": "n4", "type": "logic.approval", "position": {"x": 520, "y": 20}, "params": {"message": "Review the titles"}},
+         {"id": "n5", "type": "logic.approval", "position": {"x": 520, "y": 180}, "params": {"message": "Review the description"}},
+         {"id": "n6", "type": "output.save", "position": {"x": 780, "y": 20}, "params": {"tag": "titles"}},
+         {"id": "n7", "type": "output.save", "position": {"x": 780, "y": 180}, "params": {"tag": "description"}}],
+         "edges": [{"id": "e1", "source": "n1", "target": "n2", "sourceHandle": "text", "targetHandle": "input"}, {"id": "e2", "source": "n1", "target": "n3", "sourceHandle": "text", "targetHandle": "input"},
+                   {"id": "e3", "source": "n2", "target": "n4", "sourceHandle": "text", "targetHandle": "value"}, {"id": "e4", "source": "n3", "target": "n5", "sourceHandle": "text", "targetHandle": "value"},
+                   {"id": "e5", "source": "n4", "target": "n6", "sourceHandle": "value", "targetHandle": "value"}, {"id": "e6", "source": "n5", "target": "n7", "sourceHandle": "value", "targetHandle": "value"}]}},
+    {"name": "Article → social post pack", "description": "Turn an article or transcript into a LinkedIn post, an X thread and a newsletter intro, then approve before saving.",
+     "graph": {"nodes": [
+         {"id": "n1", "type": "input.text", "position": {"x": 0, "y": 120}, "params": {"text": ""}},
+         {"id": "n2", "type": "ai.llm", "position": {"x": 260, "y": 20}, "params": {"prompt": "Write a LinkedIn post (strong first line, short paragraphs, one question at the end) based on:\n{input}"}},
+         {"id": "n3", "type": "ai.llm", "position": {"x": 260, "y": 160}, "params": {"prompt": "Write an X thread of 5 numbered posts, each under 280 characters, based on:\n{input}"}},
+         {"id": "n4", "type": "ai.llm", "position": {"x": 260, "y": 300}, "params": {"prompt": "Write a warm 80-word newsletter intro for:\n{input}"}},
+         {"id": "n5", "type": "logic.approval", "position": {"x": 520, "y": 20}, "params": {"message": "Review the LinkedIn post"}},
+         {"id": "n6", "type": "logic.approval", "position": {"x": 520, "y": 160}, "params": {"message": "Review the thread"}},
+         {"id": "n7", "type": "logic.approval", "position": {"x": 520, "y": 300}, "params": {"message": "Review the newsletter intro"}},
+         {"id": "n8", "type": "output.save", "position": {"x": 780, "y": 20}, "params": {"tag": "linkedin"}},
+         {"id": "n9", "type": "output.save", "position": {"x": 780, "y": 160}, "params": {"tag": "x-thread"}},
+         {"id": "n10", "type": "output.save", "position": {"x": 780, "y": 300}, "params": {"tag": "newsletter"}}],
+         "edges": [{"id": "a1", "source": "n1", "target": "n2", "sourceHandle": "text", "targetHandle": "input"}, {"id": "a2", "source": "n1", "target": "n3", "sourceHandle": "text", "targetHandle": "input"}, {"id": "a3", "source": "n1", "target": "n4", "sourceHandle": "text", "targetHandle": "input"},
+                   {"id": "a4", "source": "n2", "target": "n5", "sourceHandle": "text", "targetHandle": "value"}, {"id": "a5", "source": "n3", "target": "n6", "sourceHandle": "text", "targetHandle": "value"}, {"id": "a6", "source": "n4", "target": "n7", "sourceHandle": "text", "targetHandle": "value"},
+                   {"id": "a7", "source": "n5", "target": "n8", "sourceHandle": "value", "targetHandle": "value"}, {"id": "a8", "source": "n6", "target": "n9", "sourceHandle": "value", "targetHandle": "value"}, {"id": "a9", "source": "n7", "target": "n10", "sourceHandle": "value", "targetHandle": "value"}]}},
 ]
 
 

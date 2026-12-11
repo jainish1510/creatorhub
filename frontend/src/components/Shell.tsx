@@ -1,3 +1,5 @@
+import Onboarding from "./Onboarding";
+import Shortcuts, { useGlobalShortcuts } from "./Shortcuts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AudioLines, Bot, Brain, CalendarDays, ChevronsLeft, Clapperboard, Command, FolderKanban, Image as ImageIcon, Layers, LayoutDashboard, Library, ListTodo, Moon, Palette, PanelsTopLeft, Repeat2, Search, Settings, Sparkles, Sun, TrendingUp, Wand2, Workflow, Wrench } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -75,7 +77,7 @@ export function CommandPalette() {
   const tools = useQuery({ queryKey: ["tools"], queryFn: () => api.get<any[]>("/tools"), enabled: paletteOpen });
   const items = useMemo(() => {
     const base = [...NAV.map((n) => ({ label: n.label, hint: "Go to", icon: n.icon, run: () => nav(n.to) })), { label: "Projects", hint: "Go to", icon: FolderKanban, run: () => nav("/projects") }, { label: "Tools directory", hint: "Go to", icon: Wrench, run: () => nav("/tools") },
-      { label: "New project", hint: "Action", icon: FolderKanban, run: () => nav("/projects?new=1") },
+      { label: "Setup guide", hint: "Action", icon: Wand2, run: () => useApp.getState().setOnboarding(true) }, { label: "Keyboard shortcuts", hint: "Help", icon: Search, run: () => useApp.getState().setShortcuts(true) }, { label: "New project", hint: "Action", icon: FolderKanban, run: () => nav("/projects?new=1") },
       ...(tools.data ?? []).map((t) => ({ label: t.label, hint: t.cat, icon: Wand2, run: () => nav(`/tools?open=${t.id}`) }))];
     const s = q.trim().toLowerCase();
     return s ? base.filter((b) => (b.label + " " + b.hint).toLowerCase().includes(s)).slice(0, 12) : base.slice(0, 12);
@@ -98,9 +100,9 @@ function Toasts() {
 }
 
 export default function Shell() {
-  const loc = useLocation();
-  return <div className="flex h-full"><Sidebar />
+  const loc = useLocation(); useGlobalShortcuts();
+  return <div className="flex h-full"><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-white">Skip to content</a><Sidebar />
     <div className="relative flex min-w-0 flex-1 flex-col"><Topbar /><QueuePanel />
-      <main key={loc.pathname} className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-2 md:px-8 fade-in"><div className="mx-auto max-w-[1280px]"><Outlet /></div></main></div>
-    <CommandPalette /><Toasts /></div>;
+      <main id="main" tabIndex={-1} key={loc.pathname} className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-2 md:px-8 fade-in"><div className="mx-auto max-w-[1280px]"><Outlet /></div></main></div>
+    <CommandPalette /><Toasts /><Onboarding /><Shortcuts /></div>;
 }

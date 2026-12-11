@@ -38,4 +38,9 @@ catalog/models.json   curated starting points
 
 ## Tests
 
-`backend/tests` (pytest, 54): guard/security, uploads, projects, jobs, Model Center (including a fake local Hub: resume, checksum, corruption, offline), LLM paths against a stand-in server, media pipelines with real ffmpeg, workflows, tools. `frontend/src/__tests__` (vitest): format helpers, API client, store, UI kit. Run both with `./scripts/dev.sh test`.
+`backend/tests` (pytest, 63): guard/security, uploads, projects, jobs, Model Center (including a fake local Hub: resume, checksum, corruption, offline), LLM paths against a stand-in server, media pipelines with real ffmpeg, workflows, tools. `frontend/src/__tests__` (vitest): format helpers, API client, store, UI kit. Run both with `./scripts/dev.sh test`.
+
+
+## Extras layer
+
+`api/extras.py` serves onboarding plans, render-time estimates, brand checks, proxy media (`media.proxy` job, cached in `tmp/proxy`) and the performance report. Frontend helpers: `lib/history.ts` (undo/redo), `lib/textedit.ts`, `lib/abtest.ts` (Wilson interval + two-proportion test), `lib/research.ts`. Research and A/B data reuse `AnalysisNote`; no new migrations.

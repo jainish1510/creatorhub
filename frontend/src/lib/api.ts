@@ -42,6 +42,7 @@ export const api = {
 
 /** URL usable in <img>/<video>/<audio>: the token goes in the query because media elements cannot set headers. */
 export const assetUrl = (id: number, what: "file" | "thumb" = "file") => `/api/assets/${id}/${what}?token=${encodeURIComponent(token())}`;
+export const proxyUrl = (id: number) => `/api/assets/${id}/proxy?token=${encodeURIComponent(token())}`;
 export const downloadUrl = (id: number) => `/api/assets/${id}/file?download=true&token=${encodeURIComponent(token())}`;
 
 export function wsUrl() {

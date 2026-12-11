@@ -5,12 +5,13 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from .api import assets, brand, content, growth, media, models, planner, projects, repurpose, system, tools, workflows
+from .api import assets, brand, content, extras, growth, media, models, planner, projects, repurpose, system, tools, workflows
 from .core.config import Settings, get_settings, set_settings
 from .core.errors import AppError
 from .core.logging import setup_logging
@@ -56,11 +57,15 @@ def create_app(settings: Settings | None = None, start_jobs: bool = True) -> Fas
     async def app_error(_: Request, e: AppError):
         return JSONResponse({"error": {"code": e.code, "message": e.message, "details": e.details}}, status_code=e.status)
 
+    @app.exception_handler(httpx.HTTPError)
+    async def net_error(_: Request, e: httpx.HTTPError):
+        return JSONResponse({"error": {"code": "network", "message": "Couldn't reach the remote server (Hugging Face or a local engine). Check your internet connection and Offline mode, then try again.", "details": {"type": type(e).__name__}}}, status_code=502)
+
     @app.exception_handler(ValidationError)
     async def pyd_error(_: Request, e: ValidationError):
         return JSONResponse({"error": {"code": "invalid", "message": "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:3]), "details": {}}}, status_code=422)
 
-    for r in (system.router, assets.router, projects.router, models.router, content.router, media.router, planner.router, brand.router, growth.router, workflows.router, tools.router, repurpose.router):
+    for r in (system.router, assets.router, projects.router, models.router, content.router, media.router, planner.router, brand.router, growth.router, workflows.router, tools.router, repurpose.router, extras.router):
         app.include_router(r, prefix="/api")
     app.include_router(system.ws_router)
 

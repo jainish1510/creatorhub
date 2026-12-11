@@ -27,10 +27,10 @@ export default function Library() {
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Input placeholder="Search names and tags" value={q} onChange={(e) => setQ(e.target.value)} className="!w-64" />
       <div className="flex gap-1">{KINDS.map((k) => <button key={k} onClick={() => setKind(k)} className={cn("rounded-full px-3 py-1 text-[12.5px] font-medium capitalize", kind === k ? "bg-ink text-bg" : "bg-ink/6 text-muted hover:text-ink")}>{k}</button>)}</div>
-      <Select value={origin} onChange={(e) => setOrigin(e.target.value)} className="!w-36"><option value="">All sources</option><option value="imported">Imported</option><option value="generated">Generated</option><option value="export">Exports</option><option value="derived">Derived</option></Select>
-      <Select value={sort} onChange={(e) => setSort(e.target.value)} className="!w-32"><option value="new">Newest</option><option value="old">Oldest</option><option value="name">Name</option><option value="size">Largest</option></Select>
+      <Select aria-label="Source" value={origin} onChange={(e) => setOrigin(e.target.value)} className="!w-36"><option value="">All sources</option><option value="imported">Imported</option><option value="generated">Generated</option><option value="export">Exports</option><option value="derived">Derived</option></Select>
+      <Select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)} className="!w-32"><option value="new">Newest</option><option value="old">Oldest</option><option value="name">Name</option><option value="size">Largest</option></Select>
       <Button variant={fav ? "primary" : "secondary"} size="sm" icon={<Heart className="size-3.5" />} onClick={() => setFav(!fav)}>Favorites</Button>
-      <Select value={coll ?? ""} onChange={(e) => setColl(e.target.value ? +e.target.value : null)} className="!w-40"><option value="">All collections</option>{colls.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+      <Select aria-label="Collection" value={coll ?? ""} onChange={(e) => setColl(e.target.value ? +e.target.value : null)} className="!w-40"><option value="">All collections</option>{colls.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
       <Button size="sm" icon={<FolderPlus className="size-3.5" />} onClick={async () => { const n = prompt("Collection name"); if (n) { await api.post("/collections", { name: n }); qc.invalidateQueries({ queryKey: ["collections"] }); } }}>New collection</Button>
     </div>
     {drag && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-accent/5 text-[15px] font-medium text-accent">Drop files to import</div>}

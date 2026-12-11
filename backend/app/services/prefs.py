@@ -9,6 +9,7 @@ DEFAULTS: dict = {
     "theme": "light",
     "low_memory": False,
     "offline_mode": False,
+    "onboarded": False,
     "gpu_index": -1,  # -1 = all/default; otherwise the NVIDIA GPU index engines may use
     "device": "auto",  # auto | cpu | gpu
     "keep_warm_minutes": 0,

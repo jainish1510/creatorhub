@@ -37,7 +37,7 @@ def asset_info(db: Session, aid: int) -> dict:
     p = storage.abs_path(a)
     if not p.exists():
         raise AppError(f"File for asset '{a.name}' is missing on disk", 404, "file_missing")
-    return {"path": str(p), "has_audio": bool((a.meta or {}).get("has_audio", a.kind == "audio")), "width": a.width, "height": a.height, "duration": a.duration, "name": a.name, "kind": a.kind}
+    return {"path": str(p), "has_audio": bool((a.meta or {}).get("has_audio", a.kind == "audio")), "width": a.width, "height": a.height, "duration": a.duration, "name": a.name, "kind": a.kind, "sha256": a.sha256}
 
 
 # ---------------------------------------------------------------- text
@@ -112,6 +112,15 @@ def transcribe_asset(asset_id: int, language: str | None, progress: Progress, ca
     with session_scope() as db:
         info = asset_info(db, asset_id)
         pid = project_id if project_id is not None else db.get(Asset, asset_id).project_id
+    with session_scope() as db:  # reuse an earlier transcript of the same, unchanged file
+        prev = [a for a in db.query(Asset).filter(Asset.parent_asset_id == asset_id, Asset.deleted == False, Asset.kind == "text").order_by(Asset.id.desc()).all()  # noqa: E712
+                if (a.meta or {}).get("transcript") and (a.meta or {}).get("lang", "") == (language or "") and (a.meta or {}).get("src_sha") == db.get(Asset, asset_id).sha256]
+        sub_a = db.query(Asset).filter(Asset.parent_asset_id == asset_id, Asset.deleted == False, Asset.kind == "subtitle").order_by(Asset.id.desc()).first()  # noqa: E712
+        if prev and sub_a and storage.abs_path(prev[0]).exists():
+            cached = json.loads(storage.abs_path(prev[0]).read_text("utf-8"))
+            progress(1.0, "Reused your earlier transcript of this file")
+            return {"transcript_asset_id": prev[0].id, "subtitle_asset_id": sub_a.id, "language": cached.get("language"), "duration": cached.get("duration"), "text": " ".join(s["text"] for s in cached["segments"]),
+                    "segments": len(cached["segments"]), "model": cached.get("model"), "cached": True}
     tmp = get_settings().tmp_dir / f"stt-{asset_id}-{int(time.time())}.wav"
     try:
         progress(0.02, "Extracting audio")
@@ -125,7 +134,7 @@ def transcribe_asset(asset_id: int, language: str | None, progress: Progress, ca
     with session_scope() as db:
         jp = storage.new_output_path(db, pid, "text", ".json", "derived", f"transcript_{asset_id}")
         jp.write_text(json.dumps(tr), "utf-8")
-        ja = storage.add_output(db, jp, "text", name=f"Transcript of {info['name']}.json", project_id=pid, origin="derived", parent_id=asset_id, meta={"transcript": True})
+        ja = storage.add_output(db, jp, "text", name=f"Transcript of {info['name']}.json", project_id=pid, origin="derived", parent_id=asset_id, meta={"transcript": True, "lang": language or "", "src_sha": info.get("sha256") or ""})
         sp = storage.new_output_path(db, pid, "subtitle", ".srt", "derived", f"subtitles_{asset_id}")
         sp.write_text(S.to_srt(cues), "utf-8")
         sa = storage.add_output(db, sp, "subtitle", name=f"Subtitles for {info['name']}.srt", project_id=pid, origin="derived", parent_id=asset_id)

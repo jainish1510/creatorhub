@@ -5,6 +5,7 @@ import { CopyButton, JobStatus, ModelBanner } from "@/components/common";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useBrandKits, useProjects, useStartJob } from "@/lib/hooks";
+import { researchBrief, search as searchNotes, type Note } from "@/lib/research";
 import { cn } from "@/lib/format";
 import { useApp } from "@/stores/app";
 
@@ -24,13 +25,14 @@ function Studio() {
   const kits = useBrandKits(); const projects = useProjects(); const qc = useQueryClient(); const toast = useApp((s) => s.toast);
   const [f, setF] = useState<any>({ type: "youtube_script", topic: "", audience: "", tone: "", length: "medium", language: "", cta: "", variations: 1, brand_kit_id: "", project_id: "", hashtags: "none" });
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const notes = useQuery({ queryKey: ["research"], queryFn: () => api.get<Note[]>("/growth/items?kind=research") }); const [useNotes, setUseNotes] = useState<number[]>([]);
   const job = useStartJob("/content/generate");
   const live = useApp((s) => (job.jobId ? s.tokens[job.jobId] : undefined));
   const [edits, setEdits] = useState<Record<number, string>>({}); const [saved, setSaved] = useState<Record<number, boolean>>({});
   const groups = useMemo(() => { const g: Record<string, CT[]> = {}; meta.data?.types.forEach((t) => (g[t.group] ??= []).push(t)); return g; }, [meta.data]);
   const variants: string[] = job.done ? job.result.variants ?? [] : Object.keys(live ?? {}).sort().map((k) => live![+k]);
   const text = (i: number) => edits[i] ?? variants[i] ?? "";
-  const run = () => { setEdits({}); setSaved({}); job.start({ ...f, variations: +f.variations, brand_kit_id: f.brand_kit_id ? +f.brand_kit_id : null, project_id: f.project_id ? +f.project_id : null, audience: f.audience || null, tone: f.tone || null, language: f.language || null, cta: f.cta || null }); };
+  const run = () => { setEdits({}); setSaved({}); const chosen = (notes.data ?? []).filter((n) => useNotes.includes(n.id)); job.start({ ...f, source_text: chosen.length ? researchBrief(chosen, f.topic) : null, variations: +f.variations, brand_kit_id: f.brand_kit_id ? +f.brand_kit_id : null, project_id: f.project_id ? +f.project_id : null, audience: f.audience || null, tone: f.tone || null, language: f.language || null, cta: f.cta || null }); };
   const ct = meta.data?.types.find((t) => t.id === f.type);
   const save = async (i: number) => { await api.post("/drafts", { title: f.topic.slice(0, 80), body: text(i), platform: ct?.platform ?? "", kind: f.type, project_id: f.project_id ? +f.project_id : null, ai_generated: true, variant_group: String(job.jobId) }); setSaved((s) => ({ ...s, [i]: true })); qc.invalidateQueries({ queryKey: ["dashboard"] }); toast("Saved as draft", "good"); };
   return <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
@@ -44,6 +46,7 @@ function Studio() {
         <Field label="Variations"><Select value={f.variations} onChange={(e) => set("variations", e.target.value)}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</Select></Field></div>
       <Field label="Call to action"><Input value={f.cta} onChange={(e) => set("cta", e.target.value)} placeholder="Optional" /></Field>
       <Field label="Brand kit" hint="Adds your tone and audience to the brief."><Select value={f.brand_kit_id} onChange={(e) => set("brand_kit_id", e.target.value)}><option value="">None</option>{kits.data?.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</Select></Field>
+      {!!notes.data?.length && <Field label="Use my research" hint="Your own notes from Growth Lab → Research notebook are given to the model as context."><div className="max-h-28 space-y-1 overflow-y-auto rounded-lg p-2 hairline">{notes.data.map((n) => <label key={n.id} className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={useNotes.includes(n.id)} onChange={() => setUseNotes(useNotes.includes(n.id) ? useNotes.filter((x) => x !== n.id) : [...useNotes, n.id])} /><span className="truncate">{n.title}</span></label>)}</div></Field>}
       <Field label="Project"><Select value={f.project_id} onChange={(e) => set("project_id", e.target.value)}><option value="">None</option>{projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
       <Button variant="primary" size="lg" className="w-full" disabled={f.topic.trim().length < 3 || job.running} loading={job.starting} icon={<Sparkles className="size-4" />} onClick={run}>Generate</Button>
       <p className="text-[12px] text-faint">More variations take proportionally longer on a small GPU. Output is a draft — review it before you use it.</p>

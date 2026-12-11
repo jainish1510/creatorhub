@@ -27,12 +27,12 @@ function StepNode({ id, data, selected }: NodeProps) {
 const nodeTypes = { step: StepNode };
 
 export default function Automation() {
-  const [tab, setTab] = useState<"workflows" | "runs">("workflows"); const [editId, setEditId] = useState<number | null>(null);
+  const [tab, setTab] = useState<"recipes" | "workflows" | "runs">("recipes"); const [editId, setEditId] = useState<number | null>(null);
   const nts = useQuery({ queryKey: ["node-types"], queryFn: () => api.get<Record<string, NT>>("/workflows/node-types") }); if (nts.data) NT_CACHE = nts.data;
   if (!nts.data) return <Spinner />;
   if (editId) return <ReactFlowProvider><Editor id={editId} nts={nts.data} onBack={() => setEditId(null)} /></ReactFlowProvider>;
-  return <div><PageHeader title="Automation Studio" subtitle="Chain steps into a workflow. Anything that saves files waits for your approval first. Workflows run only when you press Run." tabs={<Tabs value={tab} onChange={setTab} tabs={[{ id: "workflows", label: "Workflows" }, { id: "runs", label: "Runs" }]} />} />
-    {tab === "workflows" ? <List onOpen={setEditId} /> : <Runs />}</div>;
+  return <div><PageHeader title="Automation Studio" subtitle="Chain steps into a workflow. Anything that saves files waits for your approval first. Workflows run only when you press Run." tabs={<Tabs value={tab} onChange={setTab} tabs={[{ id: "recipes", label: "Recipes" }, { id: "workflows", label: "My workflows" }, { id: "runs", label: "Runs" }]} />} />
+    {tab === "recipes" ? <Recipes /> : tab === "workflows" ? <List onOpen={setEditId} /> : <Runs />}</div>;
 }
 
 function List({ onOpen }: { onOpen: (id: number) => void }) {
@@ -91,4 +91,18 @@ function Editor({ id, nts, onBack }: { id: number; nts: Record<string, NT>; onBa
 function AssetFieldById({ value, onChange }: { value?: number; onChange: (v: number | null) => void }) {
   const q = useQuery({ queryKey: ["asset", value], queryFn: () => api.get<any>(`/assets/${value}`), enabled: !!value, retry: false });
   return <AssetField value={value ? q.data ?? null : null} onChange={(a) => onChange(a?.id ?? null)} />;
+}
+
+const TASK_LABEL: Record<string, string> = { instruction: "a writing model", speech_recognition: "a speech-recognition model", text_to_speech: "a voice", image_generation: "an image model" };
+function Recipes() {
+  const q = useQuery({ queryKey: ["recipes"], queryFn: () => api.get<any[]>("/workflows/recipes") }); const toast = useApp((s) => s.toast); const projects = useProjects();
+  const [vals, setVals] = useState<Record<string, any>>({}); const [busy, setBusy] = useState<string | null>(null); const [runId, setRunId] = useState<number | null>(null); const [project, setProject] = useState("");
+  const run = async (r: any) => { setBusy(r.id); try { const v = vals[r.id]; const e: any = await api.post(`/workflows/recipes/${r.id}/run`, { value: r.needs === "asset" ? v?.id : v, project_id: project ? +project : null }); setRunId(e.id); } catch (er: any) { toast(er.message, "bad"); } setBusy(null); };
+  return <div><p className="mb-4 max-w-2xl text-[13.5px] text-muted">Ready-made automations. Fill in one thing and press Run. Each recipe pauses for your approval before saving anything, and you can see every step. Want to change one? Open it under “My workflows”.</p>
+    <div className="mb-4 w-56"><Select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">No project</option>{projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></div>
+    <div className="grid gap-4 md:grid-cols-2">{q.data?.map((r) => { const v = vals[r.id]; const ready = r.needs === "asset" ? !!v : (v ?? "").trim().length > 10; return <Card key={r.id} className="flex flex-col space-y-3 p-5"><div><div className="text-[15px] font-semibold">{r.label}</div><p className="mt-0.5 text-[13px] text-muted">{r.blurb}</p></div>
+      {r.needs === "asset" ? <Field label={r.input_label}><AssetField kinds={["video"]} value={v ?? null} onChange={(a) => setVals({ ...vals, [r.id]: a })} /></Field> : <Field label={r.input_label}><Textarea rows={4} value={v ?? ""} onChange={(e) => setVals({ ...vals, [r.id]: e.target.value })} /></Field>}
+      {r.missing.length > 0 && <div className="rounded-lg bg-warn/10 p-2.5 text-[12.5px]">Needs {r.missing.map((t: string) => TASK_LABEL[t] ?? t).join(", ")} — <a className="font-medium text-ink underline" href="/models">Open Model Center</a></div>}
+      <div className="flex-1" /><Button variant="primary" disabled={!ready || r.missing.length > 0} loading={busy === r.id} icon={<Play className="size-3.5" />} onClick={() => run(r)}>Run</Button></Card>; })}</div>
+    {runId && <RunModal id={runId} onClose={() => setRunId(null)} />}</div>;
 }

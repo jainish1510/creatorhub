@@ -71,8 +71,8 @@ export function AssetField({ value, onChange, kinds, placeholder = "Choose a fil
   </>;
 }
 
-export function Player({ asset, className, videoRef }: { asset: Asset; className?: string; videoRef?: React.RefObject<HTMLVideoElement> }) {
-  if (asset.kind === "video") return <video ref={videoRef} controls src={assetUrl(asset.id)} className={cn("w-full rounded-lg bg-black", className)} />;
+export function Player({ asset, className, videoRef, src }: { asset: Asset; className?: string; videoRef?: React.RefObject<HTMLVideoElement>; src?: string }) {
+  if (asset.kind === "video") return <video ref={videoRef} controls src={src ?? assetUrl(asset.id)} className={cn("w-full rounded-lg bg-black", className)} />;
   if (asset.kind === "audio") return <audio controls src={assetUrl(asset.id)} className="w-full" />;
   if (asset.kind === "image") return <img src={assetUrl(asset.id)} alt={asset.name} className={cn("max-h-full w-full rounded-lg object-contain checker", className)} />;
   return null;
