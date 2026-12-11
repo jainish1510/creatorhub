@@ -173,3 +173,11 @@ def test_storage_usage_and_empty_trash(client):
     assert u["disk_free"] > 0 and "trash" in u
     r = client.post("/api/storage/empty-trash")
     assert r.status_code == 200 and r.json()["freed_bytes"] >= 0
+
+
+def test_gpu_selection_validated_and_pinned(client):
+    r = client.put("/api/settings", json={"values": {"gpu_index": 3}})
+    assert r.status_code == 400  # no such GPU (sandbox has none)
+    assert client.put("/api/settings", json={"values": {"gpu_index": -1}}).status_code == 200
+    from app.services import prefs, resources
+    assert "CUDA_VISIBLE_DEVICES" not in resources.engine_env() or prefs.get("gpu_index") >= 0

@@ -44,7 +44,7 @@ Creator Hub never assumes your GPU is big enough. It loads **one heavy model at 
 
 | Area | Result | Notes |
 | --- | --- | --- |
-| Backend (pytest) | 54 passing | security, jobs, model center, media pipelines, workflows |
+| Backend (pytest) | 55 passing | security, jobs, model center, media pipelines, workflows |
 | Frontend | type-checks, builds, 13 unit tests | every page loaded in headless Chromium without console or API errors; a real import → clip-find → render flow was driven end to end |
 | **Not verified** | — | Windows scripts (`*.bat`), NVIDIA/NVML and NVENC paths, and runs of real models: llama.cpp, faster-whisper, Piper, ComfyUI, and the live Hugging Face site. These were developed on Linux without a GPU. Tests cover their protocols with stand-in local servers and cover the honest "not installed" paths. Expect to report issues on first use. |
 

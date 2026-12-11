@@ -21,9 +21,8 @@ function useSettings() {
   return { ...q, v: q.data?.values ?? {}, save };
 }
 function General() {
-  const { v, save } = useSettings(); const theme = useApp((s) => s.theme); const setTheme = useApp((s) => s.setTheme); const [tok, setTok] = useState(""); const ref = useRef<HTMLInputElement>(null); const toast = useApp((s) => s.toast);
-  return <div className="grid gap-6 lg:grid-cols-2"><Card className="space-y-5 p-5"><h3 className="font-semibold">Appearance & language</h3>
-    <Field label="Theme"><div className="flex gap-2"><Button variant={theme === "light" ? "primary" : "secondary"} icon={<Sun className="size-3.5" />} onClick={() => { setTheme("light"); save({ theme: "light" }, "Theme saved"); }}>Light</Button><Button variant={theme === "dark" ? "primary" : "secondary"} icon={<Moon className="size-3.5" />} onClick={() => { setTheme("dark"); save({ theme: "dark" }, "Theme saved"); }}>Dark</Button></div></Field>
+  const { v, save } = useSettings(); const [tok, setTok] = useState(""); const ref = useRef<HTMLInputElement>(null); const toast = useApp((s) => s.toast);
+  return <div className="grid gap-6 lg:grid-cols-2"><Card className="space-y-5 p-5"><h3 className="font-semibold">Language & limits</h3>
     <Field label="Default content language"><Input defaultValue={v.default_language} key={v.default_language} onBlur={(e) => e.target.value !== v.default_language && save({ default_language: e.target.value })} /></Field>
     <Field label="Upload size limit (GB)"><Input type="number" defaultValue={v.max_upload_gb} key={v.max_upload_gb} onBlur={(e) => save({ max_upload_gb: +e.target.value })} /></Field></Card>
     <Card className="space-y-5 p-5"><h3 className="font-semibold">Privacy & offline</h3>
@@ -39,6 +38,7 @@ function Engines() {
   const field = (k: string, label: string, hint: string, ph = "") => <Field label={label} hint={hint}><Input defaultValue={v[k]} key={String(v[k])} placeholder={ph} onBlur={(e) => e.target.value !== (v[k] ?? "") && save({ [k]: e.target.value })} /></Field>;
   return <div className="grid gap-6 lg:grid-cols-2"><Card className="space-y-5 p-5"><h3 className="font-semibold">Performance</h3>
     <Switch checked={!!v.low_memory} onChange={(b) => save({ low_memory: b })} label={<><b className="font-medium">Low-memory mode</b><span className="block text-[12.5px] text-muted">One job at a time, smaller contexts, models unloaded after each task. Use this on 8 GB RAM.</span></>} />
+    {hw.data && <Field label="Graphics card" hint={hw.data.gpus.length ? "Which NVIDIA GPU engines may use. Applies the next time a model loads." : "No NVIDIA GPU detected, so everything runs on the CPU."}><Select value={v.gpu_index ?? -1} disabled={!hw.data.gpus.length} onChange={(e) => save({ gpu_index: +e.target.value })}><option value={-1}>Automatic</option>{hw.data.gpus.map((g: any) => <option key={g.index} value={g.index}>{g.index}: {g.name} ({Math.round(g.vram_total_mb / 1024)} GB)</option>)}</Select></Field>}
     <Field label="Compute device"><Select value={v.device} onChange={(e) => save({ device: e.target.value })}><option value="auto">Automatic</option><option value="gpu">Prefer GPU</option><option value="cpu">CPU only</option></Select></Field>
     <Field label="Quality preset" hint="Controls image steps, speech-recognition size and context length."><Select value={v.quality} onChange={(e) => save({ quality: e.target.value })}><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="quality">Best quality</option></Select></Field>
     <Field label="Keep model loaded after use (minutes)" hint="0 unloads immediately and frees memory."><Input type="number" defaultValue={v.keep_warm_minutes} key={v.keep_warm_minutes} onBlur={(e) => save({ keep_warm_minutes: +e.target.value })} /></Field>

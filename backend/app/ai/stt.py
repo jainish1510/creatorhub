@@ -7,7 +7,7 @@ from typing import Callable
 from ..core.errors import ModelMissing
 from ..db.models import ModelRecord
 from ..db.session import session_scope
-from ..services import resources
+from ..services import prefs, resources
 
 HINT = "Open Model Center → Speech recognition and download a faster-whisper model (start with `base` or `small`). Then run `pip install faster-whisper` (setup.bat can do this)."
 _model = None
@@ -46,7 +46,7 @@ def transcribe(audio: Path, *, language: str | None = None, on_progress: Callabl
     resources.manager.use("stt", _unload)
     key = (m["path"], dev)
     if _model is None or _model_key != key:
-        _model = WhisperModel(m["path"], device="cuda" if dev == "gpu" else "cpu", compute_type="int8_float16" if dev == "gpu" else "int8")
+        _model = WhisperModel(m["path"], device="cuda" if dev == "gpu" else "cpu", compute_type="int8_float16" if dev == "gpu" else "int8", **({"device_index": int(prefs.get("gpu_index"))} if dev == "gpu" and int(prefs.get("gpu_index") or -1) >= 0 else {}))
         _model_key = key
     segs, info = _model.transcribe(str(audio), language=language, word_timestamps=True, vad_filter=True)
     out = []

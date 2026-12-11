@@ -60,27 +60,26 @@ function QueuePanel() {
 }
 
 function Topbar() {
-  const { setPalette, theme, setTheme, setQueue, queueOpen } = useApp();
+  const { setPalette, setQueue, queueOpen } = useApp();
   const active = useQuery({ queryKey: ["jobs", "active"], queryFn: () => api.get<Job[]>("/jobs?status=running,queued&limit=20"), refetchInterval: 4000 });
   const n = active.data?.length ?? 0;
   return <div className="flex h-12 shrink-0 items-center gap-2 px-4">
     <button onClick={() => setPalette(true)} className="flex h-8 w-[300px] max-w-[45vw] items-center gap-2 rounded-lg bg-ink/[.05] px-3 text-[13px] text-muted transition hover:bg-ink/[.08]"><Search className="size-3.5" /><span className="flex-1 text-left">Search tools and pages</span><Kbd>Ctrl K</Kbd></button>
     <div className="flex-1" />
     <button onClick={() => setQueue(!queueOpen)} className="relative flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-muted hover:bg-ink/5" aria-label="Queue"><ListTodo className="size-4" />{n > 0 ? <span className="font-medium text-accent">{n} running</span> : "Queue"}</button>
-    <Button variant="ghost" size="sm" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}</Button>
   </div>;
 }
 
 export function CommandPalette() {
-  const { paletteOpen, setPalette, theme, setTheme } = useApp(); const nav = useNavigate(); const [q, setQ] = useState(""); const [i, setI] = useState(0);
+  const { paletteOpen, setPalette } = useApp(); const nav = useNavigate(); const [q, setQ] = useState(""); const [i, setI] = useState(0);
   const tools = useQuery({ queryKey: ["tools"], queryFn: () => api.get<any[]>("/tools"), enabled: paletteOpen });
   const items = useMemo(() => {
     const base = [...NAV.map((n) => ({ label: n.label, hint: "Go to", icon: n.icon, run: () => nav(n.to) })), { label: "Projects", hint: "Go to", icon: FolderKanban, run: () => nav("/projects") }, { label: "Tools directory", hint: "Go to", icon: Wrench, run: () => nav("/tools") },
-      { label: "New project", hint: "Action", icon: FolderKanban, run: () => nav("/projects?new=1") }, { label: `Switch to ${theme === "dark" ? "light" : "dark"} theme`, hint: "Action", icon: theme === "dark" ? Sun : Moon, run: () => setTheme(theme === "dark" ? "light" : "dark") },
+      { label: "New project", hint: "Action", icon: FolderKanban, run: () => nav("/projects?new=1") },
       ...(tools.data ?? []).map((t) => ({ label: t.label, hint: t.cat, icon: Wand2, run: () => nav(`/tools?open=${t.id}`) }))];
     const s = q.trim().toLowerCase();
     return s ? base.filter((b) => (b.label + " " + b.hint).toLowerCase().includes(s)).slice(0, 12) : base.slice(0, 12);
-  }, [q, tools.data, theme, nav, setTheme]);
+  }, [q, tools.data, nav]);
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette(!useApp.getState().paletteOpen); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [setPalette]);
   useEffect(() => { setI(0); }, [q]); useEffect(() => { if (!paletteOpen) setQ(""); }, [paletteOpen]);
   if (!paletteOpen) return null;

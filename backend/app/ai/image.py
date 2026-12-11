@@ -67,7 +67,7 @@ def ensure_running(low_vram: bool = False) -> None:
     elif low_vram or prefs.get("low_memory"):
         cmd.append("--lowvram")
     resources.manager.use("image", free_models)
-    _proc = subprocess.Popen(cmd, cwd=str(d), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False)
+    _proc = subprocess.Popen(cmd, env=resources.engine_env(), cwd=str(d), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False)
     for _ in range(240):
         if is_up():
             return

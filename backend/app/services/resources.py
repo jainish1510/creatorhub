@@ -58,6 +58,17 @@ class ResourceManager:
 manager = ResourceManager()
 
 
+def engine_env() -> dict:
+    """Environment for engine subprocesses: pins them to the GPU chosen in Settings."""
+    import os
+
+    env = dict(os.environ)
+    idx = prefs.get("gpu_index")
+    if isinstance(idx, int) and idx >= 0:
+        env["CUDA_VISIBLE_DEVICES"] = str(idx)
+    return env
+
+
 def device_choice() -> str:
     pref = prefs.get("device")
     if pref == "cpu":

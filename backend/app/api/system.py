@@ -102,6 +102,11 @@ def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
     for k in ("cpu_concurrency",):
         if k in v and not (1 <= int(v[k]) <= 4):
             raise AppError("CPU concurrency must be between 1 and 4", 400)
+    if "gpu_index" in v:
+        gi = int(v["gpu_index"])
+        if gi >= len(hardware.gpus()) or gi < -1:
+            raise AppError("That GPU was not detected", 400)
+        v["gpu_index"] = gi
     if "device" in v and v["device"] not in ("auto", "cpu", "gpu"):
         raise AppError("Invalid device", 400)
     if "llm_base_url" in v and v["llm_base_url"]:

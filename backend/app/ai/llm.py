@@ -96,7 +96,7 @@ class LlamaServerAdapter(LLMAdapter):
         cmd = [exe, "-m", str(self.model_path), "--host", "127.0.0.1", "--port", str(port), "-c", str(self.ctx), "-ngl", str(self.ngl)]
         log.info("starting llama-server: ctx=%s ngl=%s", self.ctx, self.ngl)
         with _proc_lock:
-            _proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False)
+            _proc = subprocess.Popen(cmd, env=resources.engine_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False)
             _proc_key, _proc_port = key, port
         url = f"http://127.0.0.1:{port}"
         t0 = time.time()
