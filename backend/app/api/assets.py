@@ -143,7 +143,17 @@ def waveform(aid: int, points: int = 600, db: Session = Depends(get_db)):
     a = storage.get_asset(db, aid)
     if a.kind not in ("audio", "video"):
         raise AppError("Only audio and video have waveforms", 400)
-    return {"peaks": F.waveform_peaks(storage.abs_path(a), min(2000, points)), "duration": a.duration}
+    points = max(50, min(2000, points))
+    cache = get_settings().data_root / "waveforms" / f"{a.sha256 or a.id}_{points}.json"  # decoding a long file is slow: do it once
+    if cache.exists():
+        try:
+            return {"peaks": json.loads(cache.read_text()), "duration": a.duration}
+        except ValueError:
+            cache.unlink(missing_ok=True)
+    peaks = F.waveform_peaks(storage.abs_path(a), points)
+    cache.parent.mkdir(exist_ok=True)
+    cache.write_text(json.dumps(peaks))
+    return {"peaks": peaks, "duration": a.duration}
 
 
 @router.get("/assets/{aid}/text")

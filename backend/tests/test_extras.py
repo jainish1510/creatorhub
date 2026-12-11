@@ -92,3 +92,56 @@ def test_network_failure_is_a_clear_502(client, monkeypatch):
     monkeypatch.setattr(hf, "_client", boom)
     r = client.get("/api/models/info?repo=a/b&task=instruction")
     assert r.status_code == 502 and r.json()["error"]["code"] == "network"
+
+
+# ---------------------------------------------------------------- clip studio: sounds, per-clip crop, merge
+def _render(client, edl, name="t"):
+    from conftest import wait_job
+    r = client.post("/api/video/render", json={"edl": edl, "name": name})
+    assert r.status_code == 200, r.text
+    return wait_job(client, r.json()["job_id"], 120)
+
+
+def test_sounds_crop_and_merge_render(client, sample_video, sample_audio):
+    import subprocess, json
+    from conftest import upload
+    v = upload(client, sample_video)["id"]
+    v2 = upload(client, sample_video, name="second.mp4")["id"]
+    a = upload(client, sample_audio)["id"]
+    edl = {"clips": [{"asset_id": v, "start": 0, "end": 2, "crop": {"x": 0.25, "y": 0, "w": 0.5, "h": 1}}, {"asset_id": v2, "start": 3, "end": 5, "speed": 2}],
+           "sounds": [{"asset_id": a, "start": 0, "end": 2, "at": 1.0, "volume": 0.5, "fade_out": 0.5}, {"asset_id": a, "start": 0, "end": 1, "at": 0, "duck": True}],
+           "resolution": "480p"}
+    j = _render(client, edl)
+    assert j["status"] == "succeeded", j
+    asset = client.get(f"/api/assets/{j['result']['asset_id']}").json()
+    assert 2.8 < asset["duration"] < 3.3  # 2 s + (2 s at 2x = 1 s)
+
+
+def test_sound_validation_and_missing_audio(client, sample_video):
+    from conftest import upload
+    v = upload(client, sample_video)["id"]
+    base = {"clips": [{"asset_id": v, "start": 0, "end": 1}]}
+    bad = [{"asset_id": v, "start": 2, "end": 1}, {"asset_id": v, "end": 1, "at": -1}, {"asset_id": v, "end": 1, "volume": 99}, {"asset_id": v, "end": 1, "at": 99999999}]
+    for s in bad:
+        assert client.post("/api/video/render", json={"edl": {**base, "sounds": [s]}, "name": "x"}).status_code == 422
+    assert client.post("/api/video/render", json={"edl": {**base, "sounds": [{"asset_id": v, "end": 1}] * 41}, "name": "x"}).status_code == 422
+    assert client.post("/api/video/render", json={"edl": {"clips": [{"asset_id": v, "start": 0, "end": 1, "crop": {"x": 0.8, "y": 0, "w": 0.5, "h": 1}}]}, "name": "x"}).status_code == 422
+
+
+def test_cues_endpoint(client):
+    r = client.post("/api/assets/text", json={"content": "1\n00:00:01,000 --> 00:00:02,500\nHello there\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n", "name": "c.srt", "kind": "subtitle"}).json()
+    c = client.get("/api/video/cues", params={"asset_id": r["id"]}).json()
+    assert [x["text"] for x in c["cues"]] == ["Hello there", "Bye"] and c["cues"][0]["start"] == 1.0
+    assert client.get("/api/video/cues", params={"asset_id": 99999}).status_code == 404
+
+
+def test_waveform_is_cached_on_disk(client, sample_audio):
+    import time
+    from conftest import upload
+    a = upload(client, sample_audio)
+    t0 = time.perf_counter(); r1 = client.get(f"/api/assets/{a['id']}/waveform?points=200"); first = time.perf_counter() - t0
+    assert r1.status_code == 200 and len(r1.json()["peaks"]) > 20
+    assert list((client.settings.data_root / "waveforms").glob("*.json"))
+    r2 = client.get(f"/api/assets/{a['id']}/waveform?points=200")
+    assert r2.json() == r1.json()
+    assert client.get(f"/api/assets/{a['id']}/waveform?points=1").status_code == 200  # clamped, not an error

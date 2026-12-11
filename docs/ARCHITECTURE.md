@@ -38,7 +38,7 @@ catalog/models.json   curated starting points
 
 ## Tests
 
-`backend/tests` (pytest, 165): guard/security, uploads, projects, jobs, Model Center (including a fake local Hub: resume, checksum, corruption, offline), LLM paths against a stand-in server, media pipelines with real ffmpeg, workflows, tools. `frontend/src/__tests__` (vitest): format helpers, API client, store, UI kit. Run both with `./scripts/dev.sh test`.
+`backend/tests` (pytest, 169): guard/security, uploads, projects, jobs, Model Center (including a fake local Hub: resume, checksum, corruption, offline), LLM paths against a stand-in server, media pipelines with real ffmpeg, workflows, tools. `frontend/src/__tests__` (vitest): format helpers, API client, store, UI kit. Run both with `./scripts/dev.sh test`.
 
 
 ## Extras layer
@@ -55,3 +55,9 @@ catalog/models.json   curated starting points
 - **Jobs**: workers wait on a condition variable and per-job events instead of polling (submit-to-done median 53 ms → 4 ms). **Subprocesses**: no fixed sleeps; a failing output callback kills the child.
 - **Uploads** are hashed while streaming (no second pass). Video thumbnails are made on first request. Asset lookups by parent, hash and deleted flag are indexed (migration 0002). Hashed frontend assets are cached as immutable; `index.html` is re-read only when it changes.
 - Responses are deliberately **not** gzip-compressed: the server is loopback-only, so compression would cost CPU and save no bandwidth.
+
+## Clip Studio
+
+- `frontend/src/lib/timeline.ts` is the pure timeline model (layout, split/trim/move, snapping, caption remapping, 5-second slicing, EDL export) with unit tests; React only renders it.
+- `features/studio/`: `useStudio` (document with undo/redo, persisted per browser session), `Preview` (swaps sources piece by piece, keeps sound strips in sync, crop and caption overlays), `TimelineView` (tracks, drag/trim/snap), `Panels` (inspector, captions, export).
+- Backend EDL additions: per-clip `crop`, `sounds[]` placed on the timeline with optional ducking, and `GET /video/cues` for transcripts. Waveforms are cached on disk per file hash.

@@ -12,6 +12,20 @@ from . import ffmpeg as F
 from . import subtitles as S
 
 
+class Crop(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    x: float = Field(0, ge=0, le=1)
+    y: float = Field(0, ge=0, le=1)
+    w: float = Field(1, gt=0, le=1)
+    h: float = Field(1, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _inside(self):
+        if self.x + self.w > 1.0001 or self.y + self.h > 1.0001:
+            raise ValueError("crop must stay inside the frame")
+        return self
+
+
 class Clip(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)  # JSON "Infinity"/"NaN" must never reach ffmpeg
 
@@ -22,6 +36,7 @@ class Clip(BaseModel):
     volume: float = Field(1.0, ge=0, le=4)
     fade_in: float = Field(0, ge=0, le=10)
     fade_out: float = Field(0, ge=0, le=10)
+    crop: Crop | None = None  # per-clip crop, as fractions of this clip's own frame
 
     @model_validator(mode="after")
     def _order(self):
@@ -30,18 +45,29 @@ class Clip(BaseModel):
         return self
 
 
-class Crop(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
-    x: float = Field(0, ge=0, le=1)
-    y: float = Field(0, ge=0, le=1)
-    w: float = Field(1, gt=0, le=1)
-    h: float = Field(1, gt=0, le=1)
-
-
 class Music(BaseModel):
     asset_id: int
     volume: float = Field(0.2, ge=0, le=2)
     duck: bool = True
+
+
+class SoundClip(BaseModel):
+    """A piece of sound placed on the timeline: source range [start, end) of the asset, starting at `at` seconds of the result."""
+    model_config = ConfigDict(allow_inf_nan=False)
+    asset_id: int
+    start: float = Field(0, ge=0)
+    end: float = Field(gt=0)
+    at: float = Field(0, ge=0, le=86400)
+    volume: float = Field(1.0, ge=0, le=4)
+    fade_in: float = Field(0, ge=0, le=30)
+    fade_out: float = Field(0, ge=0, le=30)
+    duck: bool = False  # lower this sound while the main audio has speech
+
+    @model_validator(mode="after")
+    def _order(self):
+        if self.end <= self.start:
+            raise ValueError("sound end must be after start")
+        return self
 
 
 class Subtitles(BaseModel):
@@ -70,6 +96,7 @@ class EDL(BaseModel):
     fps: int | None = Field(None, ge=10, le=120)
     audio_replace_asset_id: int | None = None
     music: Music | None = None
+    sounds: list[SoundClip] = Field(default_factory=list, max_length=40)
     subtitles: Subtitles | None = None
     normalize_audio: bool = False
     crf: int = Field(21, ge=14, le=35)
@@ -137,7 +164,9 @@ def compile_edl(edl: EDL, info: Callable[[int], dict]) -> Compiled:
         dur_src = c.end - c.start
         dur = dur_src / c.speed
         total += dur
-        v = f"[{i}:v]trim=start={c.start:.3f}:end={c.end:.3f},setpts=(PTS-STARTPTS)/{c.speed:.5f},fps={fps},scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1"
+        cc = c.crop
+        crop_f = (f",crop=trunc(iw*{cc.w:.5f}/2)*2:trunc(ih*{cc.h:.5f}/2)*2:trunc(iw*{cc.x:.5f}/2)*2:trunc(ih*{cc.y:.5f}/2)*2" if cc and (cc.w < 1 or cc.h < 1) else "")
+        v = f"[{i}:v]trim=start={c.start:.3f}:end={c.end:.3f},setpts=(PTS-STARTPTS)/{c.speed:.5f}{crop_f},fps={fps},scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1"
         if c.fade_in:
             v += f",fade=t=in:st=0:d={c.fade_in:.3f}"
         if c.fade_out:
@@ -210,6 +239,34 @@ def compile_edl(edl: EDL, info: Callable[[int], dict]) -> Compiled:
         r = inp(edl.audio_replace_asset_id)
         fc.append(f"[{r}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{total:.3f},asetpts=PTS-STARTPTS[arep]")
         audio_label = "[arep]"
+    if edl.sounds:
+        plain, ducked = [], []
+        for k, sc in enumerate(edl.sounds):
+            if not info(sc.asset_id).get("has_audio"):
+                raise AppError("One of the sounds on the timeline has no audio track", 400, "no_audio")
+            si = inp(sc.asset_id)
+            dur_s = sc.end - sc.start
+            f = f"[{si}:a]atrim=start={sc.start:.3f}:end={sc.end:.3f},asetpts=PTS-STARTPTS,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"
+            if sc.volume != 1:
+                f += f",volume={sc.volume:.3f}"
+            if sc.fade_in:
+                f += f",afade=t=in:st=0:d={min(sc.fade_in, dur_s):.3f}"
+            if sc.fade_out:
+                f += f",afade=t=out:st={max(0, dur_s - sc.fade_out):.3f}:d={min(sc.fade_out, dur_s):.3f}"
+            ms = int(round(sc.at * 1000))
+            if ms:
+                f += f",adelay={ms}|{ms}"
+            fc.append(f + f"[snd{k}]")
+            (ducked if sc.duck else plain).append(f"[snd{k}]")
+        buses = []
+        if ducked:
+            fc.append("".join(ducked) + f"amix=inputs={len(ducked)}:duration=longest:normalize=0[duckbus]" if len(ducked) > 1 else f"{ducked[0]}anull[duckbus]")
+            fc.append(f"{audio_label}asplit=2[amain][asc]")
+            fc.append("[duckbus][asc]sidechaincompress=threshold=0.04:ratio=8:attack=20:release=400[duckd]")
+            audio_label, buses = "[amain]", ["[duckd]"]
+        buses += plain
+        fc.append(f"{audio_label}{''.join(buses)}amix=inputs={1 + len(buses)}:duration=first:normalize=0[asnd]")
+        audio_label = "[asnd]"
     if edl.music:
         m = inp(edl.music.asset_id)
         fc.append(f"[{m}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,aloop=loop=-1:size=2147483647,atrim=0:{total:.3f},asetpts=PTS-STARTPTS,volume={edl.music.volume:.3f}[mus]")

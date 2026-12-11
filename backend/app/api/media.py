@@ -211,6 +211,14 @@ class SilenceIn(BaseModel):
     min_duration: float = 0.5
 
 
+@router.get("/video/cues")
+def video_cues(asset_id: int, db: Session = Depends(get_db)):
+    """Caption cues of a transcript or subtitle asset (with word timings when the transcript has them)."""
+    segs = PL.load_transcript(db, asset_id)
+    cues = [{"start": float(s["start"]), "end": float(s["end"]), "text": str(s["text"]).strip(), **({"words": s["words"]} if s.get("words") else {})} for s in segs if str(s.get("text", "")).strip()]
+    return {"cues": cues[:5000], "truncated": len(cues) > 5000}
+
+
 @router.post("/video/silence")
 def silence(body: SilenceIn, db: Session = Depends(get_db)):
     a = storage.get_asset(db, body.asset_id)

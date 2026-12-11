@@ -36,6 +36,19 @@ Linux/macOS (development): `./scripts/dev.sh setup && ./scripts/dev.sh start`.
 
 Everything lives in `%USERPROFILE%\CreatorHub` (override with the `CH_DATA_ROOT` environment variable, or per-folder in **Settings → Storage**): database, library, projects, models, backups, logs. Use **Settings → Backup** before upgrading.
 
+## Clip Studio (Video Studio)
+
+- **Timeline**: a strip-based, multi-track editor. Video pieces from several files merge on one track; **Voice / SFX** and **Music** tracks hold sounds you place anywhere; a **Captions** track holds timed captions. Drag pieces to reorder, drag edges to trim, snap to edges and markers, zoom, split, delete, undo/redo.
+- **Crop** each piece on the preview (drag handles, or pick 9:16, 1:1, 4:5, 16:9), **markers** on the ruler (copy them as YouTube chapters), per-piece speed, volume and fades, and music that lowers itself while someone speaks.
+- **AI clips**: find candidate moments from a transcript, then render them as shorts, or **send them to the timeline** to refine.
+- **Captions**: auto-caption with your local Whisper model (they follow your cuts, reordering and speed changes), import SRT/VTT, edit text and timing, pick a style, burn in and/or save an `.srt`.
+- **Export**: presets, aspect/fit/resolution, a 5-second preview from the playhead, and an honest render-time estimate.
+- Keyboard: `Space` play, `S` split, `M` marker, `C` crop, `Del` delete, `J`/`L` ±5 s, arrows step frames, `Ctrl/⌘+Z` undo.
+
+## Roadmap (not built yet)
+
+- **Add models from Hugging Face model cards** — paste a model card or repo link and have Creator Hub read the card (task, license, files, size, quantizations) and register it with the right engine, with the same confirmation, size, licence and hardware warnings as today. Today you add models through Model Center search or by importing a local file.
+
 ## Workflow helpers
 
 - **Setup guide** (first run, or Ctrl+K): pick what you make, get a hardware-aware model plan. Nothing downloads until you confirm in Model Center.
@@ -53,8 +66,8 @@ Creator Hub never assumes your GPU is big enough. It loads **one heavy model at 
 
 | Area | Result | Notes |
 | --- | --- | --- |
-| Backend (pytest) | 165 passing | security and adversarial input, boundaries, latency budgets, job-queue concurrency, subprocess control, model center, media pipelines, workflows |
-| Frontend | type-checks, builds, 28 unit tests; axe-core accessibility scan (WCAG A/AA) of every page | every page loaded in headless Chromium without console or API errors; a real import → clip-find → render flow was driven end to end |
+| Backend (pytest) | 169 passing | security and adversarial input, boundaries, latency budgets, job-queue concurrency, subprocess control, model center, media pipelines, workflows |
+| Frontend | type-checks, builds, 54 unit tests; axe-core accessibility scan (WCAG A/AA) of every page | every page loaded in headless Chromium without console or API errors; a real import → clip-find → render flow was driven end to end |
 | **Not verified** | — | Windows scripts (`*.bat`), NVIDIA/NVML and NVENC paths, and runs of real models: llama.cpp, faster-whisper, Piper, ComfyUI, and the live Hugging Face site. These were developed on Linux without a GPU. Tests cover their protocols with stand-in local servers and cover the honest "not installed" paths. Expect to report issues on first use. |
 
 ## More

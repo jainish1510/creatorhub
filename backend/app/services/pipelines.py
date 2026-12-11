@@ -239,6 +239,8 @@ def render_edl(edl_dict: dict, project_id: int | None, name: str, progress: Prog
     edl = E.EDL(**d)
     with session_scope() as db:
         infos = {c.asset_id: asset_info(db, c.asset_id) for c in edl.clips}
+        for sc in edl.sounds:
+            infos[sc.asset_id] = asset_info(db, sc.asset_id)
         for extra in (edl.audio_replace_asset_id, edl.music.asset_id if edl.music else None, edl.subtitles.asset_id if edl.subtitles else None):
             if extra:
                 infos[extra] = asset_info(db, extra)
