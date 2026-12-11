@@ -55,9 +55,12 @@ def run(args: list[str], *, cwd: str | Path | None = None, timeout: float | None
             if len(err_buf) > 4000:
                 del err_buf[:2000]
 
+    finished = threading.Event()
+
     def watch():
         start = time.time()
-        while proc.poll() is None:
+        # wakes immediately when the process ends; otherwise checks cancel/timeout a few times a second
+        while not finished.wait(0.1 if cancel else min(1.0, timeout or 1.0)):
             if cancel and cancel():
                 killed["cancel"] = True
                 proc.kill()
@@ -66,7 +69,6 @@ def run(args: list[str], *, cwd: str | Path | None = None, timeout: float | None
                 killed["timeout"] = True
                 proc.kill()
                 return
-            time.sleep(0.2)
 
     if stdin_text is not None:
         def feed():
@@ -77,8 +79,10 @@ def run(args: list[str], *, cwd: str | Path | None = None, timeout: float | None
                 pass
 
         threading.Thread(target=feed, daemon=True).start()
-    threading.Thread(target=read_err, daemon=True).start()
-    threading.Thread(target=watch, daemon=True).start()
+    err_thread = threading.Thread(target=read_err, daemon=True)
+    err_thread.start()
+    if cancel or timeout:
+        threading.Thread(target=watch, daemon=True).start()
     try:
         for line in proc.stdout:  # type: ignore[union-attr]
             line = line.rstrip("\n")
@@ -87,9 +91,13 @@ def run(args: list[str], *, cwd: str | Path | None = None, timeout: float | None
             else:
                 out_buf.append(line)
         proc.wait()
+    except BaseException:
+        proc.kill()  # a failing line callback must not leave an orphan process running
+        raise
     finally:
+        finished.set()
         _active.pop(proc.pid, None)
-    time.sleep(0.05)
+    err_thread.join(2)
     stderr = "".join(err_buf)
     if killed["cancel"]:
         raise Cancelled()

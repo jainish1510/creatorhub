@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import threading
+
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from ..db.models import Preference
@@ -30,21 +33,41 @@ DEFAULTS: dict = {
 SECRET_KEYS = {"hf_token"}
 
 
+_cache: dict | None = None
+_lock = threading.Lock()
+
+
+def invalidate() -> None:
+    global _cache
+    with _lock:
+        _cache = None
+
+
+def _load(db: Session | None = None) -> dict:
+    """All preferences in one query, cached in memory. Writes (set_many) invalidate it."""
+    global _cache
+    out = dict(DEFAULTS)
+    if db is not None:  # inside a caller's transaction: may include uncommitted values, so never cached
+        for r in db.query(Preference).all():
+            out[r.key] = r.value.get("v")
+        return out
+    c = _cache
+    if c is not None:
+        return c
+    with session_scope() as s:
+        for r in s.query(Preference).all():
+            out[r.key] = r.value.get("v")
+    with _lock:
+        _cache = out
+    return out
+
+
 def get(key: str, db: Session | None = None):
-    if db is None:
-        with session_scope() as s:
-            return get(key, s)
-    row = db.get(Preference, key)
-    return row.value.get("v") if row else DEFAULTS.get(key)
+    return _load(db).get(key, DEFAULTS.get(key))
 
 
 def get_all(db: Session | None = None, mask: bool = True) -> dict:
-    if db is None:
-        with session_scope() as s:
-            return get_all(s, mask)
-    out = dict(DEFAULTS)
-    for r in db.query(Preference).all():
-        out[r.key] = r.value.get("v")
+    out = dict(_load(db))
     if mask:
         for k in SECRET_KEYS:
             out[k] = bool(out.get(k))  # never send secrets back to the browser
@@ -52,11 +75,14 @@ def get_all(db: Session | None = None, mask: bool = True) -> dict:
 
 
 def set_many(db: Session, values: dict) -> None:
+    """Upsert (atomic in SQLite), so two simultaneous saves of the same setting cannot collide."""
+    from sqlalchemy.dialects.sqlite import insert
+
     for k, v in values.items():
         if k not in DEFAULTS:
             continue
-        row = db.get(Preference, k)
-        if row:
-            row.value = {"v": v}
-        else:
-            db.add(Preference(key=k, value={"v": v}))
+        stmt = insert(Preference).values(key=k, value={"v": v})
+        db.execute(stmt.on_conflict_do_update(index_elements=[Preference.key], set_={"value": stmt.excluded.value}))
+    invalidate()
+    # the cache is also dropped once the surrounding transaction commits, so no reader caches pre-commit data
+    event.listen(db, "after_commit", lambda _s: invalidate(), once=True)

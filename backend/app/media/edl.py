@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..core.errors import AppError
 from . import ffmpeg as F
@@ -13,6 +13,8 @@ from . import subtitles as S
 
 
 class Clip(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)  # JSON "Infinity"/"NaN" must never reach ffmpeg
+
     asset_id: int
     start: float = Field(ge=0)
     end: float = Field(gt=0)
@@ -29,6 +31,7 @@ class Clip(BaseModel):
 
 
 class Crop(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     x: float = Field(0, ge=0, le=1)
     y: float = Field(0, ge=0, le=1)
     w: float = Field(1, gt=0, le=1)
@@ -46,6 +49,13 @@ class Subtitles(BaseModel):
     cues: list[dict] | None = None
     style: dict | str | None = "classic"
     burn: bool = True
+
+    @field_validator("cues")
+    @classmethod
+    def _cues(cls, v):
+        if v is not None and len(v) > 5000:
+            raise ValueError("too many subtitle cues (max 5000)")
+        return v
 
 
 class EDL(BaseModel):

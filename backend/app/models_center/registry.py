@@ -84,13 +84,24 @@ def register_download(db: Session, repo: str, revision: str, task: str, dest: Pa
 def register_local(db: Session, path: str, task: str, name: str | None = None) -> ModelRecord:
     if task not in MODEL_TASKS:
         raise AppError("Unknown model task", 400)
-    p = Path(path).expanduser()
+    if not isinstance(path, str) or not path.strip() or "\x00" in path:
+        raise AppError("Choose a model file or folder", 400)
+    p = Path(path.strip()).expanduser()
     if not p.exists():
         raise AppError("That file or folder does not exist", 400)
     if p.is_file() and p.suffix.lower() not in (".gguf", ".safetensors", ".onnx", ".bin"):
         raise AppError("Unsupported model file type", 400)
-    size = p.stat().st_size if p.is_file() else sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
-    fmt = detect_format([str(x) for x in ([p] if p.is_file() else p.rglob("*"))])
+    if p.is_file():
+        size, files = p.stat().st_size, [str(p)]
+    else:  # a model folder: bounded walk, so pointing this at "/" or a home folder cannot hang the app
+        files = []
+        for i, f in enumerate(p.rglob("*")):
+            if i >= 5000:
+                raise AppError("That folder has too many files to be a model folder. Pick the folder that holds the model itself.", 400, "too_many_files")
+            if f.is_file():
+                files.append(str(f))
+        size = sum(Path(f).stat().st_size for f in files)
+    fmt = detect_format(files)
     est = estimator.estimate(task, name or p.name, size, hardware.profile(), [], fmt)
     m = ModelRecord(name=name or p.stem, task=task, format=fmt, quantization=estimator.parse_quant(p.name), local_path=str(p.resolve()), size_bytes=size, hw=est, status="ready", runtimes=[], license_class="unknown")
     db.add(m)

@@ -63,7 +63,7 @@ function QueuePanel() {
 
 function Topbar() {
   const { setPalette, setQueue, queueOpen } = useApp();
-  const active = useQuery({ queryKey: ["jobs", "active"], queryFn: () => api.get<Job[]>("/jobs?status=running,queued&limit=20"), refetchInterval: 4000 });
+  const active = useQuery({ queryKey: ["jobs", "active"], queryFn: () => api.get<Job[]>("/jobs?status=running,queued&limit=20"), refetchInterval: 10000 });
   const n = active.data?.length ?? 0;
   return <div className="flex h-12 shrink-0 items-center gap-2 px-4">
     <button onClick={() => setPalette(true)} className="flex h-8 w-[300px] max-w-[45vw] items-center gap-2 rounded-lg bg-ink/[.05] px-3 text-[13px] text-muted transition hover:bg-ink/[.08]"><Search className="size-3.5" /><span className="flex-1 text-left">Search tools and pages</span><Kbd>Ctrl K</Kbd></button>

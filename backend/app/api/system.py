@@ -96,27 +96,55 @@ def get_settings_api(db: Session = Depends(get_db)):
     return {"values": prefs.get_all(db), "paths": {k: str(getattr(s, k)) for k in ("data_root", "models_dir", "projects_dir", "library_dir", "backups_dir", "bin_dir")}, "version": VERSION, "hf_endpoint": s.hf_endpoint}
 
 
-@router.put("/settings")
-def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
-    v = dict(body.values)
-    for k in ("cpu_concurrency",):
-        if k in v and not (1 <= int(v[k]) <= 4):
-            raise AppError("CPU concurrency must be between 1 and 4", 400)
+ENUMS = {"device": ("auto", "cpu", "gpu"), "quality": ("draft", "balanced", "high"), "llm_engine": ("auto", "llama_server", "ollama"), "theme": ("light", "dark")}
+INT_RANGE = {"cpu_concurrency": (1, 4), "download_concurrency": (1, 4), "keep_warm_minutes": (0, 240)}
+BOOLS = ("low_memory", "offline_mode", "onboarded")
+STRS = ("llm_base_url", "ollama_url", "comfyui_url", "comfyui_path", "hf_token", "default_language")
+
+
+def validate_settings(values: dict) -> dict:
+    """The one place settings are validated, for both PUT /settings and settings import: a settings file
+    must not be able to do anything the Settings page cannot (for example, point an engine at a remote host)."""
+    v = {k: x for k, x in values.items() if k in prefs.DEFAULTS}
+    for k, (lo, hi) in INT_RANGE.items():
+        if k in v:
+            if isinstance(v[k], bool) or not isinstance(v[k], (int, float)) or v[k] != v[k] or int(v[k]) != v[k] or not lo <= v[k] <= hi:
+                raise AppError(f"{k.replace('_', ' ').capitalize()} must be a whole number between {lo} and {hi}", 400, "invalid_setting")
+            v[k] = int(v[k])
+    for k in BOOLS:
+        if k in v and not isinstance(v[k], bool):
+            raise AppError(f"{k} must be true or false", 400, "invalid_setting")
+    for k, allowed in ENUMS.items():
+        if k in v and v[k] not in allowed:
+            raise AppError(f"Invalid {k}", 400, "invalid_setting")
+    for k in STRS:
+        if k in v and (not isinstance(v[k], str) or len(v[k]) > 2000 or "\x00" in v[k]):
+            if k == "hf_token" and isinstance(v[k], bool):
+                continue  # the masked value echoed back by the UI; dropped below
+            raise AppError(f"{k} must be text", 400, "invalid_setting")
+    if "max_upload_gb" in v:
+        g = v["max_upload_gb"]
+        if isinstance(g, bool) or not isinstance(g, (int, float)) or not (g == g and 0.00001 <= g <= 4096):
+            raise AppError("Upload limit must be a number of GB between 0.00001 and 4096", 400, "invalid_setting")
     if "gpu_index" in v:
-        gi = int(v["gpu_index"])
-        if gi >= len(hardware.gpus()) or gi < -1:
-            raise AppError("That GPU was not detected", 400)
-        v["gpu_index"] = gi
-    if "device" in v and v["device"] not in ("auto", "cpu", "gpu"):
-        raise AppError("Invalid device", 400)
-    if "llm_base_url" in v and v["llm_base_url"]:
-        L.assert_loopback(v["llm_base_url"])
-    for k in ("comfyui_url", "ollama_url"):
+        gi = v["gpu_index"]
+        if isinstance(gi, bool) or not isinstance(gi, int) or gi < -1 or gi >= max(len(hardware.gpus()), 0) and gi != -1:
+            raise AppError("That GPU was not detected", 400, "invalid_setting")
+    if "active_brand_kit_id" in v and v["active_brand_kit_id"] is not None and (isinstance(v["active_brand_kit_id"], bool) or not isinstance(v["active_brand_kit_id"], int)):
+        raise AppError("Invalid brand kit", 400, "invalid_setting")
+    if "favorite_tools" in v and (not isinstance(v["favorite_tools"], list) or len(v["favorite_tools"]) > 300 or not all(isinstance(t, str) and len(t) < 80 for t in v["favorite_tools"])):
+        raise AppError("Invalid favourite tools", 400, "invalid_setting")
+    for k in ("llm_base_url", "comfyui_url", "ollama_url"):
         if v.get(k):
             L.assert_loopback(v[k])
-    if v.get("hf_token") is True or v.get("hf_token") is False:
+    if isinstance(v.get("hf_token"), bool):
         v.pop("hf_token")  # masked value echoed back by the UI
-    prefs.set_many(db, v)
+    return v
+
+
+@router.put("/settings")
+def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
+    prefs.set_many(db, validate_settings(dict(body.values)))
     return {"values": prefs.get_all(db)}
 
 
@@ -155,7 +183,7 @@ def export_settings(db: Session = Depends(get_db)):
 def import_settings(body: dict, db: Session = Depends(get_db)):
     if body.get("app") != "creatorhub" or not isinstance(body.get("preferences"), dict):
         raise AppError("Not a Creator Hub settings file", 400)
-    prefs.set_many(db, {k: v for k, v in body["preferences"].items() if k not in prefs.SECRET_KEYS})
+    prefs.set_many(db, validate_settings({k: v for k, v in body["preferences"].items() if k not in prefs.SECRET_KEYS}))
     return {"values": prefs.get_all(db)}
 
 

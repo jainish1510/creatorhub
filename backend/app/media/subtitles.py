@@ -167,13 +167,49 @@ def hex_to_ass(c: str, alpha: int = 0) -> str:
     return f"&H{alpha:02X}{c[4:6]}{c[2:4]}{c[0:2]}".upper()
 
 
+_CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u2028\u2029]")
+
+
+def ass_text(s: object) -> str:
+    """Makes arbitrary text safe as the text field of one ASS Dialogue line: no control characters, no
+    override blocks, newlines as ASS line breaks. Prevents a cue from injecting extra ASS lines or tags."""
+    s = _CTRL.sub("", str(s)).replace("\r\n", "\n").replace("\r", "\n")
+    return s.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", "\\N")
+
+
+def _num(v: object, default: float, lo: float, hi: float) -> float:
+    try:
+        f = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    return default if f != f else max(lo, min(hi, f))  # NaN -> default
+
+
+def _clean_style(st: dict) -> dict:
+    """Coerces user-supplied style values to safe types and ranges (the style dict comes from the browser)."""
+    base = STYLES["classic"]
+    out = dict(st)
+    out["size"] = _num(st.get("size"), base["size"], 0.01, 0.3)
+    out["outline_w"] = _num(st.get("outline_w"), base["outline_w"], 0, 0.03)
+    out["margin_v"] = _num(st.get("margin_v"), base["margin_v"], 0, 0.5)
+    out["align"] = int(_num(st.get("align"), 2, 1, 9))
+    for k in ("bold", "box", "uppercase", "karaoke"):
+        out[k] = bool(st.get(k, False))
+    for k in ("primary", "highlight", "outline"):
+        out[k] = str(st.get(k, base[k]))
+    out["font"] = str(st.get("font", "Arial"))
+    return out
+
+
 def to_ass(cues: list[dict], style: dict | str | None, width: int, height: int) -> str:
     st = dict(STYLES["classic"])
     if isinstance(style, str):
         st.update(STYLES.get(style, {}))
     elif style:
-        st.update(STYLES.get(style.get("preset", ""), {}))
+        st.update(STYLES.get(str(style.get("preset", "")), {}))
         st.update({k: v for k, v in style.items() if k != "preset"})
+    st = _clean_style(st)
+    width, height = max(2, int(width)), max(2, int(height))
     short = min(width, height)
     size = max(12, int(round(st["size"] * height if height <= width else st["size"] * height * 0.62)))
     outline = max(1, int(round(st["outline_w"] * short)))
@@ -196,16 +232,15 @@ def to_ass(cues: list[dict], style: dict | str | None, width: int, height: int) 
 
     lines = []
     for c in cues:
-        text = c["text"].upper() if st.get("uppercase") else c["text"]
-        if st.get("karaoke") and c.get("words"):
+        up = (lambda x: x.upper()) if st["uppercase"] else (lambda x: x)
+        text = up(ass_text(c.get("text", "")))
+        if st["karaoke"] and c.get("words"):
             parts = []
             for w in c["words"]:
-                cs = max(1, int(round((w["end"] - w["start"]) * 100)))
-                word = w["word"].strip()
-                parts.append(f"{{\\k{cs}}}{(word.upper() if st.get('uppercase') else word)}")
+                cs = max(1, int(round(_num(w.get("end", 0), 0, 0, 1e6) * 100 - _num(w.get("start", 0), 0, 0, 1e6) * 100)))
+                parts.append(f"{{\\k{cs}}}{up(ass_text(str(w.get('word', '')).strip()))}")  # tags are ours; the word is sanitised
             text = " ".join(parts)
-        text = text.replace("\n", "\\N").replace("{", "(").replace("}", ")") if "\\k" not in text else text
-        lines.append(f"Dialogue: 0,{t(c['start'])},{t(c['end'])},Default,,0,0,0,,{text}")
+        lines.append(f"Dialogue: 0,{t(_num(c.get('start'), 0, 0, 1e7))},{t(_num(c.get('end'), 0, 0, 1e7))},Default,,0,0,0,,{text}")
     return head + "\n".join(lines) + "\n"
 
 

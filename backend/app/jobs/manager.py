@@ -68,7 +68,8 @@ class JobManager:
         self.queues: dict[str, queue.Queue] = {l: queue.Queue() for l in LANES}
         self.cancel_flags: set[int] = set()
         self.running: dict[str, int] = {l: 0 for l in LANES}
-        self.lock = threading.Lock()
+        self.lock = threading.Condition()  # also wakes workers waiting for a free lane slot
+        self._done: dict[int, threading.Event] = {}
         self.threads: list[threading.Thread] = []
         self.stop = threading.Event()
         self.started = False
@@ -97,6 +98,8 @@ class JobManager:
 
     def shutdown(self) -> None:
         self.stop.set()
+        with self.lock:
+            self.lock.notify_all()
         from ..core import proc
 
         proc.kill_all()
@@ -141,6 +144,7 @@ class JobManager:
             elif j.status in ("queued", "paused"):
                 j.status, j.finished_at = "cancelled", now()
                 bus.publish({"type": "job.status", "job_id": job_id, "status": "cancelled"})
+                self._notify_done(job_id)
 
     def pause(self, job_id: int) -> bool:
         with session_scope() as db:
@@ -175,14 +179,30 @@ class JobManager:
         return True
 
     def wait(self, job_id: int, timeout: float = 60) -> dict:
-        t0 = time.time()
-        while time.time() - t0 < timeout:
-            with session_scope() as db:
-                j = db.get(Job, job_id)
-                if j and j.status in ("succeeded", "failed", "cancelled", "interrupted"):
-                    return {"status": j.status, "result": j.result, "error": j.error}
-            time.sleep(0.05)
-        raise TimeoutError(f"job {job_id} did not finish")
+        """Blocks until the job reaches a final state (event-driven; the DB is only the source of truth for the result)."""
+        deadline = time.time() + timeout
+        with self.lock:
+            ev = self._done.setdefault(job_id, threading.Event())
+        try:
+            while True:
+                with session_scope() as db:
+                    j = db.get(Job, job_id)
+                    if j and j.status in ("succeeded", "failed", "cancelled", "interrupted"):
+                        return {"status": j.status, "result": j.result, "error": j.error}
+                left = deadline - time.time()
+                if left <= 0:
+                    raise TimeoutError(f"job {job_id} did not finish")
+                ev.wait(min(left, 1.0))
+                ev.clear()
+        finally:
+            with self.lock:
+                self._done.pop(job_id, None)
+
+    def _notify_done(self, job_id: int) -> None:
+        with self.lock:
+            ev = self._done.get(job_id)
+        if ev:
+            ev.set()
 
     # ---- worker
     def _worker(self, lane: str) -> None:
@@ -192,19 +212,18 @@ class JobManager:
                 jid = q.get(timeout=0.5)
             except queue.Empty:
                 continue
-            while not self.stop.is_set():
-                with self.lock:
-                    if self.running[lane] < self.limit(lane):
-                        self.running[lane] += 1
-                        break
-                time.sleep(0.2)
-            else:
-                return
+            with self.lock:
+                while not self.stop.is_set() and self.running[lane] >= self.limit(lane):
+                    self.lock.wait(1.0)  # woken as soon as a running job in this lane finishes
+                if self.stop.is_set():
+                    return
+                self.running[lane] += 1
             try:
                 self._run(jid)
             finally:
                 with self.lock:
                     self.running[lane] -= 1
+                    self.lock.notify_all()
 
     def _run(self, jid: int) -> None:
         with session_scope() as db:
@@ -241,6 +260,7 @@ class JobManager:
                 if status == "succeeded":
                     j.progress = 1.0
         bus.publish({"type": "job.status", "job_id": jid, "status": status, "error": error, "result": result if status == "succeeded" else None, "code": (result or {}).get("code") if status == "failed" else None})
+        self._notify_done(jid)
 
     def _requeue_later(self, jid: int, attempts: int) -> None:
         delay = min(30, 2 ** attempts)

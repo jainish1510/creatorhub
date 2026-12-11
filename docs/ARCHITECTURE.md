@@ -38,9 +38,20 @@ catalog/models.json   curated starting points
 
 ## Tests
 
-`backend/tests` (pytest, 63): guard/security, uploads, projects, jobs, Model Center (including a fake local Hub: resume, checksum, corruption, offline), LLM paths against a stand-in server, media pipelines with real ffmpeg, workflows, tools. `frontend/src/__tests__` (vitest): format helpers, API client, store, UI kit. Run both with `./scripts/dev.sh test`.
+`backend/tests` (pytest, 165): guard/security, uploads, projects, jobs, Model Center (including a fake local Hub: resume, checksum, corruption, offline), LLM paths against a stand-in server, media pipelines with real ffmpeg, workflows, tools. `frontend/src/__tests__` (vitest): format helpers, API client, store, UI kit. Run both with `./scripts/dev.sh test`.
 
 
 ## Extras layer
 
 `api/extras.py` serves onboarding plans, render-time estimates, brand checks, proxy media (`media.proxy` job, cached in `tmp/proxy`) and the performance report. Frontend helpers: `lib/history.ts` (undo/redo), `lib/textedit.ts`, `lib/abtest.ts` (Wilson interval + two-proportion test), `lib/research.ts`. Research and A/B data reuse `AnalysisNote`; no new migrations.
+
+## Hardening and latency notes
+
+- **Guard** (`core/security.py`, pure ASGI): Host and Origin allowlists, `Sec-Fetch-Site: cross-site` refused, constant-time token check, 16 MB cap on every non-upload body (also for chunked bodies without a length), and CSP / `nosniff` / `X-Frame-Options` / `no-referrer` on every response including errors.
+- **Settings** are validated in one place (`validate_settings`) for both the Settings page and settings import, so an imported file cannot point an engine at a remote host or set out-of-range values. Engine URLs must be http(s) on loopback.
+- **Subtitles**: user cue text and style values are sanitised before they enter the ASS file (no extra events, tags or sections). EDL numbers reject `Infinity`/`NaN`.
+- **Images**: Pillow's decompression-bomb limit is set to 100 MP; JPEG thumbnails decode at reduced size.
+- **Preferences** are read through an in-memory cache that is invalidated on commit (3000 reads: 449 ms → 2 ms). Writes are atomic upserts.
+- **Jobs**: workers wait on a condition variable and per-job events instead of polling (submit-to-done median 53 ms → 4 ms). **Subprocesses**: no fixed sleeps; a failing output callback kills the child.
+- **Uploads** are hashed while streaming (no second pass). Video thumbnails are made on first request. Asset lookups by parent, hash and deleted flag are indexed (migration 0002). Hashed frontend assets are cached as immutable; `index.html` is re-read only when it changes.
+- Responses are deliberately **not** gzip-compressed: the server is loopback-only, so compression would cost CPU and save no bandwidth.

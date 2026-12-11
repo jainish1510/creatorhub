@@ -179,6 +179,7 @@ def make_thumb(a: Asset) -> None:
             from PIL import Image, ImageOps
 
             with Image.open(src) as im:
+                im.draft("RGB", (960, 960))  # JPEG: decode at reduced size (much faster for photos)
                 im = ImageOps.exif_transpose(im).convert("RGB")
                 im.thumbnail((480, 480))
                 im.save(target, quality=82)
@@ -190,13 +191,15 @@ def make_thumb(a: Asset) -> None:
 
 
 def register_file(db: Session, path: Path, name: str, kind: str, *, project_id: int | None = None, origin: str = "imported", parent_id: int | None = None,
-                  tags: list[str] | None = None, meta: dict | None = None, original: bool = False, readonly: bool = False) -> Asset:
+                  tags: list[str] | None = None, meta: dict | None = None, original: bool = False, readonly: bool = False, sha256: str | None = None) -> Asset:
     pr = probe(path) if kind in ("video", "audio", "image") else {}
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    a = Asset(project_id=project_id, kind=kind, name=name, path=rel_to_root(path), sha256=h.hexdigest(), size=path.stat().st_size,
+    if not sha256:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        sha256 = h.hexdigest()
+    a = Asset(project_id=project_id, kind=kind, name=name, path=rel_to_root(path), sha256=sha256, size=path.stat().st_size,
               mime=mimetypes.guess_type(path.name)[0] or "application/octet-stream", duration=pr.get("duration"), width=pr.get("width"), height=pr.get("height"),
               meta={k: v for k, v in {**pr, **(meta or {})}.items() if v is not None}, tags=tags or [], origin=origin, is_original=original, parent_asset_id=parent_id)
     db.add(a)
@@ -206,7 +209,8 @@ def register_file(db: Session, path: Path, name: str, kind: str, *, project_id: 
             path.chmod(0o444)
         except Exception:
             pass
-    make_thumb(a)
+    if kind == "image":  # videos get their thumbnail lazily on first request (GET /assets/{id}/thumb)
+        make_thumb(a)
     return a
 
 
@@ -215,12 +219,14 @@ def store_upload(db: Session, fileobj: BinaryIO, filename: str, *, project_id: i
     tmp = s.tmp_dir / f"up-{uuid.uuid4().hex}"
     total = 0
     limit = max_bytes or 20 * 2**30
+    hasher = hashlib.sha256()  # hashed while streaming so the file is never read a second time
     try:
         with open(tmp, "wb") as out:
             while chunk := fileobj.read(1 << 20):
                 total += len(chunk)
                 if total > limit:
                     raise AppError("File is larger than the configured upload limit", 413, "too_large")
+                hasher.update(chunk)
                 out.write(chunk)
         if total == 0:
             raise AppError("File is empty", 400, "bad_file")
@@ -228,7 +234,7 @@ def store_upload(db: Session, fileobj: BinaryIO, filename: str, *, project_id: i
         dest_dir = _dest_dir(db, project_id, kind, origin)
         final = dest_dir / f"{uuid.uuid4().hex[:8]}_{safe_name(filename)}"
         shutil.move(str(tmp), final)
-        a = register_file(db, final, safe_name(filename), kind, project_id=project_id, origin=origin, tags=tags, original=(origin == "imported"), readonly=(origin == "imported" and project_id is not None))
+        a = register_file(db, final, safe_name(filename), kind, project_id=project_id, origin=origin, tags=tags, original=(origin == "imported"), readonly=(origin == "imported" and project_id is not None), sha256=hasher.hexdigest())
         return a
     finally:
         tmp.unlink(missing_ok=True)

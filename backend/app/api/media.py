@@ -15,7 +15,7 @@ from ..jobs.manager import manager
 from ..media import edl as E
 from ..media import ffmpeg as F
 from ..media import subtitles as S
-from ..services import estimator, hardware, pipelines as PL, storage
+from ..services import estimator, hardware, pipelines as PL, prefs, storage
 from .common import to_dict
 
 router = APIRouter()
@@ -87,7 +87,7 @@ def sync(body: SyncIn):
 def image_status(db: Session = Depends(get_db)):
     hw = hardware.profile()
     ms = db.query(ModelRecord).filter(ModelRecord.task.in_(("image_generation", "image_editing")), ModelRecord.status == "ready").all()
-    return {"comfyui_running": comfy.is_up(), "comfyui_configured": bool(__import__("app.services.prefs", fromlist=["x"]).get("comfyui_path")),
+    return {"comfyui_running": comfy.is_up(), "comfyui_configured": bool(prefs.get("comfyui_path")),
             "models": [{**to_dict(m), "estimate": estimator.image(m.name, m.size_bytes, hw)} for m in ms], "hint": comfy.HINT}
 
 

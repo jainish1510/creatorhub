@@ -25,8 +25,9 @@ INSTALL_HINT = "Open Model Center, pick a small instruction-tuned GGUF model (fo
 
 
 def assert_loopback(url: str) -> str:
-    host = (urlparse(url).hostname or "").lower()
-    if host not in ("127.0.0.1", "localhost", "::1"):
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if u.scheme not in ("http", "https") or host not in ("127.0.0.1", "localhost", "::1"):
         raise AppError("Only local (loopback) inference servers are allowed. Cloud endpoints are never used.", 400, "not_local")
     return url.rstrip("/")
 

@@ -51,7 +51,7 @@ class Asset(Base):
     kind: Mapped[str] = mapped_column(String(20), index=True)  # video image audio subtitle font text template brand other
     name: Mapped[str] = mapped_column(String(300))
     path: Mapped[str] = mapped_column(String(800))  # relative to data root unless absolute (registered external)
-    sha256: Mapped[str] = mapped_column(String(64), default="")
+    sha256: Mapped[str] = mapped_column(String(64), default="", index=True)
     size: Mapped[int] = mapped_column(Integer, default=0)
     mime: Mapped[str] = mapped_column(String(100), default="")
     duration: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -61,9 +61,9 @@ class Asset(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list)
     origin: Mapped[str] = mapped_column(String(30), default="imported")  # imported generated export derived
     is_original: Mapped[bool] = mapped_column(Boolean, default=False)
-    parent_asset_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    parent_asset_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     favorite: Mapped[bool] = mapped_column(Boolean, default=False)
-    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 

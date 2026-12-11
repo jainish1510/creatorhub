@@ -13,7 +13,7 @@ from ..db.models import ModelDownload, ModelRecord
 from ..db.session import get_db
 from ..jobs.manager import manager
 from ..models_center import downloader as D
-from ..models_center import hf, registry
+from ..models_center import hf, license as lic, registry
 from ..services import estimator, hardware
 from .common import to_dict
 
@@ -41,7 +41,7 @@ def search(q: str = "", task: str | None = None, library: str | None = None, lic
     results = hf.search(q, task, library, sort, limit, license, max_params_b, quantization)
     hw = hardware.profile()
     for r in results:
-        r["license_info"] = __import__("app.models_center.license", fromlist=["x"]).classify(r["license"], r["gated"])
+        r["license_info"] = lic.classify(r["license"], r["gated"])
         r["fit_hint"] = _hint(r, hw)
     return results
 

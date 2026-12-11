@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..ai import prompts as P
 from ..core.errors import AppError
+from ..core.proc import run
 from ..db.models import Asset, ContentDraft
 from ..db.session import get_db
 from ..jobs.manager import manager
@@ -122,7 +123,7 @@ def run_tool(tid: str, body: RunIn, db: Session = Depends(get_db)):
         return {"result": {"colors": imageops.palette(storage.abs_path(a), int(n("k", 5)))}}
     if tid == "video_metadata":
         a = storage.get_asset(db, int(p["asset_id"]))
-        r = __import__("app.core.proc", fromlist=["run"]).run([F.find_exe("ffprobe") or "ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(storage.abs_path(a))])
+        r = run([F.find_exe("ffprobe") or "ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(storage.abs_path(a))])
         d = json.loads(r.stdout)
         return {"result": {"format": d.get("format", {}), "streams": [{k: s.get(k) for k in ("codec_type", "codec_name", "width", "height", "r_frame_rate", "sample_rate", "channels", "bit_rate", "duration")} for s in d.get("streams", [])]}}
     if tid == "image_metadata":

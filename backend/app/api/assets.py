@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
-from sqlalchemy import or_
+from pydantic import BaseModel, Field
+from sqlalchemy import String, or_
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
@@ -19,6 +19,11 @@ from .common import to_dict
 router = APIRouter()
 
 
+def _esc(s: str) -> str:
+    """Escape LIKE wildcards so a search for "100%" or "a_b" matches literally."""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.post("/assets/upload")
 def upload(file: UploadFile = File(...), project_id: int | None = Form(None), tags: str = Form(""), db: Session = Depends(get_db)):
     limit = int(float(prefs.get("max_upload_gb", db) or 20) * 2**30)
@@ -27,16 +32,16 @@ def upload(file: UploadFile = File(...), project_id: int | None = Form(None), ta
 
 
 @router.get("/assets")
-def list_assets(q: str | None = None, kind: str | None = None, tag: str | None = None, project_id: int | None = None, origin: str | None = None, favorite: bool | None = None,
-                collection_id: int | None = None, sort: str = "new", limit: int = 200, offset: int = 0, unassigned: bool = False, db: Session = Depends(get_db)):
+def list_assets(q: str | None = Query(None, max_length=200), tag: str | None = Query(None, max_length=100), kind: str | None = None, project_id: int | None = None, origin: str | None = None, favorite: bool | None = None,
+                collection_id: int | None = None, sort: str = "new", limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0), unassigned: bool = False, db: Session = Depends(get_db)):
     qq = db.query(Asset).filter(Asset.deleted == False)  # noqa: E712
     if q:
-        like = f"%{q}%"
-        qq = qq.filter(or_(Asset.name.ilike(like), Asset.tags.cast(__import__("sqlalchemy").String).ilike(like)))
+        like = f"%{_esc(q)}%"
+        qq = qq.filter(or_(Asset.name.ilike(like, escape="\\"), Asset.tags.cast(String).ilike(like, escape="\\")))
     if kind:
         qq = qq.filter(Asset.kind.in_(kind.split(",")))
     if tag:
-        qq = qq.filter(Asset.tags.cast(__import__("sqlalchemy").String).ilike(f'%"{tag}"%'))
+        qq = qq.filter(Asset.tags.cast(String).ilike(f'%"{_esc(tag)}"%', escape="\\"))
     if project_id is not None:
         qq = qq.filter(Asset.project_id == project_id)
     if unassigned:
@@ -50,7 +55,7 @@ def list_assets(q: str | None = None, kind: str | None = None, tag: str | None =
         qq = qq.filter(Asset.id.in_(c.asset_ids if c else []))
     order = {"new": Asset.id.desc(), "old": Asset.id.asc(), "name": Asset.name.asc(), "size": Asset.size.desc()}.get(sort, Asset.id.desc())
     total = qq.count()
-    return {"total": total, "items": [to_dict(a) for a in qq.order_by(order).offset(offset).limit(min(limit, 500)).all()]}
+    return {"total": total, "items": [to_dict(a) for a in qq.order_by(order).offset(offset).limit(limit).all()]}
 
 
 @router.get("/assets/{aid}")
@@ -153,8 +158,8 @@ def text(aid: int, db: Session = Depends(get_db)):
 
 
 class SaveText(BaseModel):
-    content: str
-    name: str
+    content: str = Field(max_length=5_000_000)
+    name: str = Field(max_length=300)
     kind: str = "text"
     project_id: int | None = None
     parent_id: int | None = None
