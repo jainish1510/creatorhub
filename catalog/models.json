@@ -1,0 +1,135 @@
+{
+  "_note": "Curated starting points. Repository ids and files are resolved against the Hugging Face Hub at runtime; sizes, licenses and hardware fit are read from the live repository and your machine, not from this file.",
+  "entries": [
+    {
+      "id": "llama32-1b",
+      "label": "Llama 3.2 1B Instruct",
+      "task": "instruction",
+      "repo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
+      "file_pattern": "Q4_K_M\\.gguf$",
+      "tier": "any",
+      "blurb": "Tiny and fast. Runs on any PC, including CPU-only. Best for hooks, titles and captions; long scripts will be basic.",
+      "approx_mb": 810
+    },
+    {
+      "id": "qwen25-1.5b",
+      "label": "Qwen2.5 1.5B Instruct",
+      "task": "instruction",
+      "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "file_pattern": "q4_k_m\\.gguf$",
+      "tier": "any",
+      "blurb": "Small multilingual model that runs comfortably in 8 GB RAM.",
+      "approx_mb": 1120
+    },
+    {
+      "id": "qwen25-3b",
+      "label": "Qwen2.5 3B Instruct",
+      "task": "instruction",
+      "repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+      "file_pattern": "q4_k_m\\.gguf$",
+      "tier": "gpu-4gb",
+      "blurb": "Good balance for 4 GB VRAM cards; noticeably better scripts than 1.5B.",
+      "approx_mb": 2100
+    },
+    {
+      "id": "llama32-3b",
+      "label": "Llama 3.2 3B Instruct",
+      "task": "instruction",
+      "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
+      "file_pattern": "Q4_K_M\\.gguf$",
+      "tier": "gpu-4gb",
+      "blurb": "Strong small English model. Check the Llama community license for your use.",
+      "approx_mb": 2020
+    },
+    {
+      "id": "qwen25-7b",
+      "label": "Qwen2.5 7B Instruct",
+      "task": "instruction",
+      "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+      "file_pattern": "Q4_K_M\\.gguf$",
+      "tier": "gpu-6gb",
+      "blurb": "Best writing quality in this list. Needs partial GPU offload on 6 GB and about 6 GB free RAM otherwise; slower.",
+      "approx_mb": 4680
+    },
+    {
+      "id": "whisper-tiny",
+      "label": "Whisper tiny (faster-whisper)",
+      "task": "speech_recognition",
+      "repo": "Systran/faster-whisper-tiny",
+      "file_pattern": null,
+      "tier": "any",
+      "blurb": "Fastest, least accurate. Good for testing.",
+      "approx_mb": 75
+    },
+    {
+      "id": "whisper-base",
+      "label": "Whisper base (faster-whisper)",
+      "task": "speech_recognition",
+      "repo": "Systran/faster-whisper-base",
+      "file_pattern": null,
+      "tier": "any",
+      "blurb": "Fast on CPU; fine for clear speech.",
+      "approx_mb": 145
+    },
+    {
+      "id": "whisper-small",
+      "label": "Whisper small (faster-whisper)",
+      "task": "speech_recognition",
+      "repo": "Systran/faster-whisper-small",
+      "file_pattern": null,
+      "tier": "any",
+      "blurb": "Recommended default: good accuracy, workable on CPU, quick on GPU.",
+      "approx_mb": 484
+    },
+    {
+      "id": "whisper-medium",
+      "label": "Whisper medium (faster-whisper)",
+      "task": "speech_recognition",
+      "repo": "Systran/faster-whisper-medium",
+      "file_pattern": null,
+      "tier": "gpu-6gb",
+      "blurb": "Higher accuracy for noisy audio and accents; heavier.",
+      "approx_mb": 1530
+    },
+    {
+      "id": "piper-lessac",
+      "label": "Piper voice \u00b7 en_US lessac (medium)",
+      "task": "text_to_speech",
+      "repo": "rhasspy/piper-voices",
+      "file_pattern": "^en/en_US/lessac/medium/",
+      "tier": "any",
+      "blurb": "Clear US English voice; runs in real time on CPU.",
+      "approx_mb": 63
+    },
+    {
+      "id": "sd15",
+      "label": "Stable Diffusion 1.5",
+      "task": "image_generation",
+      "repo": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "file_pattern": "^v1-5-pruned-emaonly\\.safetensors$",
+      "tier": "gpu-4gb",
+      "blurb": "Fits 4 GB VRAM at 512\u00d7512. Check the CreativeML OpenRAIL-M license terms.",
+      "approx_mb": 4270
+    },
+    {
+      "id": "sdxl-turbo",
+      "label": "SDXL Turbo",
+      "task": "image_generation",
+      "repo": "stabilityai/sdxl-turbo",
+      "file_pattern": "^sd_xl_turbo_1\\.0_fp16\\.safetensors$",
+      "tier": "gpu-6gb",
+      "blurb": "Few-step SDXL: usable on 6 GB with low-VRAM mode. Non-commercial research license: read it before commercial use.",
+      "approx_mb": 6940
+    },
+    {
+      "id": "minilm",
+      "label": "all-MiniLM-L6-v2 (embeddings)",
+      "task": "embeddings",
+      "repo": "sentence-transformers/all-MiniLM-L6-v2",
+      "file_pattern": "^(model\\.safetensors|config\\.json|tokenizer.*|vocab\\.txt|special_tokens_map\\.json|modules\\.json|sentence_bert_config\\.json|1_Pooling/.*)$",
+      "tier": "any",
+      "blurb": "Registry only for now: no feature uses embeddings yet.",
+      "approx_mb": 90
+    }
+  ]
+}

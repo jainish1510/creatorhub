@@ -1,0 +1,3 @@
+# Optional AI engines (installed by setup.bat when you opt in)
+faster-whisper>=1.0        # speech recognition (CPU or CUDA)
+piper-tts>=1.2             # text-to-speech (alternative: put the piper binary on PATH)
